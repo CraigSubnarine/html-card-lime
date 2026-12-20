@@ -25,7 +25,7 @@ GAMES.blackjack = {
   ],
   start(names, opts) {
     const rnd = opts.rnd ?? rand;
-    const s = { names, n: names.length, chips: names.map(() => BJ_START), rounds: opts.length === 'short' ? 10 : 20, round: 0, rnd, shoe: shuffle(newDeck(6), rnd), auto: null };
+    const s = { names, n: names.length, chips: names.map(() => BJ_START), lastBet: names.map(() => 25), rounds: opts.length === 'short' ? 10 : 20, round: 0, rnd, shoe: shuffle(newDeck(6), rnd), auto: null };
     bjNewRound(s);
     return s;
   },
@@ -40,6 +40,7 @@ GAMES.blackjack = {
       const n = Math.floor(m.n);
       if (s.bets[i] != null || !(n >= BJ_MIN && n <= s.chips[i])) return false;
       s.bets[i] = n;
+      s.lastBet[i] = n;
       s.chips[i] -= n;
       if (s.seats.every(k => s.bets[k] != null)) bjDeal(s);
       return true;
@@ -47,7 +48,7 @@ GAMES.blackjack = {
     if (s.phase === 'play' && s.turn === i) {
       const hands = s.hands[i], h = hands[s.cur], can = bjCan(s, i);
       if (!can.includes(m.t)) return false;
-      if (m.t === 'hit') { h.cards.push(bjDraw(s)); if (bjTotal(h.cards).t >= 21) h.done = true; }
+      if (m.t === 'hit') { h.cards.push(bjDraw(s)); if (bjTotal(h.cards).t >= 21) h.done = true; if (bjTotal(h.cards).t > 21) fx(s, 'say', 'Bust!', i); }
       else if (m.t === 'stand') h.done = true;
       else if (m.t === 'double') { s.chips[i] -= h.bet; h.bet *= 2; h.cards.push(bjDraw(s)); h.done = true; }
       else if (m.t === 'split') {
@@ -75,18 +76,20 @@ GAMES.blackjack = {
     } else if (s.phase === 'result') { s.round++; bjNewRound(s); }
   },
   view(s, me) {
-    const playing = s.seats.includes(me), dealerShown = s.hole ? [s.dealer[0], '??'] : s.dealer;
+    const playing = s.seats.includes(me), dealerShown = !s.dealer.length ? [] : s.hole ? [s.dealer[0], '??'] : s.dealer;
     const rows = [{ label: 'Dealer', cards: dealerShown, note: s.dealer.length ? (s.hole ? bjTotal([s.dealer[0]]).t : bjNote({ cards: s.dealer })) : '' }];
-    for (const i of s.seats) s.hands[i]?.forEach((h, k) => rows.push({
-      label: s.names[i] + (s.hands[i].length > 1 ? ` (${k + 1})` : ''), seat: i, cards: h.cards, mine: i === me,
-      note: h.result ?? bjNote(h), hl: s.phase === 'play' && s.turn === i && s.cur === k,
-    }));
+    for (const i of s.seats) {
+      if (!s.hands[i]) rows.push({ label: s.names[i], seat: i, cards: [], mine: i === me, bet: s.bets[i] ?? 0, note: s.bets[i] != null ? `Bet ${s.bets[i]}` : 'Betting...' });
+      else s.hands[i].forEach((h, k) => rows.push({
+        label: s.names[i] + (s.hands[i].length > 1 ? ` (${k + 1})` : ''), seat: i, cards: h.cards, mine: i === me, bet: h.bet,
+        note: h.result ?? bjNote(h), hl: s.phase === 'play' && s.turn === i && s.cur === k, net: h.net,
+      }));
+    }
     let buttons = [], status = null;
-    if (s.phase === 'bet' && playing && s.bets[me] == null) {
-      const amounts = BJ_BETS.filter(n => n <= s.chips[me]);
-      if (s.chips[me] < 250 && !amounts.includes(s.chips[me])) amounts.push(s.chips[me]);
-      buttons = amounts.map(n => ({ label: n === s.chips[me] ? `All in ${n}` : `Bet ${n}`, move: { t: 'bet', n } }));
-      status = 'Place your bet';
+    let betting = null;
+    if (s.phase === 'bet' && playing && s.bets[me] == null) { // the chip tray: tap chips to build the bet, then Deal
+      betting = { chips: s.chips[me], last: Math.min(s.lastBet[me], s.chips[me]), min: BJ_MIN };
+      status = 'Tap chips to bet, then Deal';
     } else if (s.phase === 'bet') status = playing ? 'Waiting for the others to bet...' : "You're out of chips";
     else if (s.phase === 'play' && s.turn === me) {
       const label = { hit: 'Hit', stand: 'Stand', double: 'Double', split: 'Split' };
@@ -97,12 +100,12 @@ GAMES.blackjack = {
       status = playing ? bjSummary(s, me) : '';
     } else if (s.phase === 'dealer') status = 'Dealer plays';
     return {
-      layout: 'top',
+      layout: 'bj',
       seats: s.names.map((_, i) => ({ score: `${s.chips[i]} chips`, tag: s.bets[i] != null ? `Bet ${s.hands[i]?.reduce((a, h) => a + h.bet, 0) || s.bets[i]}` : s.seats.includes(i) ? '' : 'Out' })),
       hand: [], handMode: 'none',
       center: [{ kind: 'rows', rows }],
       info: `Hand ${Math.min(s.round + 1, s.rounds)} of ${s.rounds}`,
-      status, buttons, summary: null,
+      status, buttons, summary: null, betting,
       chips: s.chips[me],
     };
   },
@@ -134,9 +137,10 @@ function bjNewRound(s) {
   s.hole = true;
 }
 function bjDeal(s) {
+  s.deals = (s.deals ?? 0) + 1;
   for (const i of s.seats) s.hands[i] = [{ cards: [], bet: s.bets[i] }];
   for (let k = 0; k < 2; k++) { for (const i of s.seats) s.hands[i][0].cards.push(bjDraw(s)); s.dealer.push(bjDraw(s)); }
-  for (const i of s.seats) if (bjNatural(s.hands[i][0])) s.hands[i][0].done = true;
+  for (const i of s.seats) if (bjNatural(s.hands[i][0])) { s.hands[i][0].done = true; fx(s, 'bj', 'Blackjack!', i, true); }
   if ('AJQKT'.includes(s.dealer[0][0]) && bjTotal(s.dealer).t === 21) { s.hole = false; return bjSettle(s); } // the dealer peeks
   s.phase = 'play';
   s.turn = s.seats[0];
@@ -164,6 +168,8 @@ function bjCan(s, i) {
 const bjNote = h => { const { t, soft } = bjTotal(h.cards); return t > 21 ? 'Bust' : bjNatural(h) ? 'Blackjack!' : soft && t < 21 ? `${t - 10}/${t}` : `${t}`; };
 function bjSettle(s) {
   const d = bjTotal(s.dealer).t, dbj = bjNatural({ cards: s.dealer });
+  if (d > 21) fx(s, 'say', 'Dealer busts!', null);
+  if (dbj) fx(s, 'say', 'Dealer has Blackjack', null, true);
   for (const i of s.seats) for (const h of s.hands[i]) {
     const t = bjTotal(h.cards).t, bj = bjNatural(h);
     const back = bj && !dbj ? h.bet * 2.5 : t > 21 ? 0 : dbj && !bj ? 0 : bj && dbj ? h.bet : d > 21 || t > d ? h.bet * 2 : t === d ? h.bet : 0;

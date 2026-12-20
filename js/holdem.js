@@ -75,6 +75,7 @@ function pkBetMove(s, i, m) {
     s.raises++;
     pkPut(s, i, to - s.bet[i]);
     s.said[i] = !s.chips[i] ? 'All in' : s.max ? `Raise ${to}` : `Bet ${to}`;
+  if (!s.chips[i]) fx(s, 'say', 'All in!', i);
     s.max = to;
     s.acted.fill(false);
   } else return false;
@@ -84,7 +85,7 @@ function pkBetMove(s, i, m) {
 }
 const pkSeats = (s, me, show) => s.names.map((_, i) => ({
   score: s.chips[i] || s.in[i] ? `${s.chips[i]} chips` : 'Out',
-  sub: s.bet[i] ? `Bet ${s.bet[i]}` : '',
+  bet: s.bet[i],
   tag: s.result?.won[i] ? `Wins ${s.result.won[i]}` : s.said[i] ?? '',
   dealer: i === s.button,
   cards: !s.in[i] || s.folded[i] ? 0 : show && i !== me ? s.hole[i] : s.hole[i].length,
@@ -97,11 +98,8 @@ function pkActions(s, me, pot) {
     const toCall = s.max - s.bet[me], all = s.bet[me] + s.chips[me];
     buttons.push({ label: 'Fold', move: { t: 'fold' } });
     buttons.push(toCall ? { label: toCall >= s.chips[me] ? `All in ${all}` : `Call ${toCall}`, move: { t: 'call' }, primary: true } : { label: 'Check', move: { t: 'check' }, primary: true });
-    if (all > s.max && toCall < s.chips[me]) {
-      const sizes = [...new Set([s.max + s.minRaise, s.max + pot + toCall].filter(x => x < all))];
-      for (const to of sizes.slice(0, 2)) buttons.push({ label: `${s.max ? 'Raise to' : 'Bet'} ${to}`, move: { t: 'raise', to } });
-      buttons.push({ label: `All in ${all}`, move: { t: 'raise', to: all } });
-    }
+    if (all > s.max && toCall < s.chips[me]) // opens the betting panel: presets, a slider, and a confirm
+      buttons.push({ label: s.max ? 'Raise' : 'Bet', move: { t: 'raise' }, amount: { min: Math.min(all, s.max + s.minRaise), max: all, step: s.blinds[1], pot: pot + toCall, base: s.max, raise: !!s.max } });
     status = toCall ? `${toCall} to call` : 'Your turn';
   } else if (s.phase === 'result') {
     status = s.result.lines.join(' · ');
@@ -118,6 +116,7 @@ function pkNewHand(s) {
   const alive = s.names.map((_, i) => i).filter(i => s.chips[i] > 0);
   if (alive.length <= 1) return pkOver(s, alive);
   s.hand++;
+  s.deals = (s.deals ?? 0) + 1;
   s.blinds = PK_BLINDS[Math.min(PK_BLINDS.length - 1, Math.floor((s.hand - 1) / s.perLevel))];
   s.button = pkNextSeat(s, s.button, j => s.chips[j] > 0);
   const deck = shuffle(newDeck(), s.rnd);
@@ -203,6 +202,7 @@ function pkAward(s, live) {
       winners.forEach((w, k) => { won[w] += Math.floor(amount / winners.length) + (k < amount % winners.length ? 1 : 0); });
     }
     for (const i of live) if (won[i]) lines.push(`${s.names[i]} wins ${won[i]} with ${best[i].name.toLowerCase()}`);
+    for (const i of live) if (won[i]) fx(s, 'win', `${best[i].name}!`, i, won[i] >= s.blinds[1] * 10);
   }
   won.forEach((w, i) => { s.chips[i] += w; });
   const winner = won.indexOf(Math.max(...won));

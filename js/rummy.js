@@ -107,7 +107,7 @@ GAMES.rummy = {
       buttons = [{ label: 'Meld', move: { t: 'meld' }, pick: 'valid' }, { label: 'Lay off', move: { t: 'layoff' }, pick: 'valid' }, { label: 'Discard', move: { t: 'discard' }, pick: 'valid', primary: true }];
     }
     return {
-      layout: 'top',
+      layout: 'arc',
       seats: s.names.map((_, i) => ({ score: `${s.scores[i]} pts`, cards: s.hands[i].length, tag: s.said[i] ?? '' })),
       hand: s.hands[me].map(c => ({ c, ok: melding, got: c === s.took || c === s.drew ? mine : false })),
       handMode: 'pick',
@@ -118,7 +118,7 @@ GAMES.rummy = {
           { label: `Stock ${s.stock.length}`, back: s.stock.length > 0, move: drawing ? { t: 'draw', from: 'stock' } : null },
           { label: 'Discard', top, move: drawing && top ? { t: 'draw', from: 'discard' } : null },
         ] },
-        { kind: 'melds', melds: s.melds.map((m, k) => ({ cards: m.cards, k, move: melding ? { t: 'layoff', m: k } : null })) },
+        { kind: 'melds', melds: s.melds.map((m, k) => ({ cards: m.cards, k, by: m.by, move: melding ? { t: 'layoff', m: k } : null })) },
       ],
       info: `Hand ${s.hand + 1} · to ${s.target}`,
       status, buttons,
@@ -148,6 +148,7 @@ GAMES.rummy = {
 function rmDeal(s) {
   s.dealer = (s.dealer + 1) % s.n;
   const d = shuffle(newDeck(), s.rnd), k = rmDealt(s.n);
+  s.deals = (s.deals ?? 0) + 1;
   s.hands = s.names.map((_, i) => sortCards(d.splice(0, k), true));
   s.discard = [d.pop()];
   s.stock = d;
@@ -174,7 +175,7 @@ function rmRefill(s) {
 function rmEndHand(s, winner) {
   const left = s.hands.map(h => h.reduce((a, c) => a + rmValue(c), 0));
   const pts = winner == null ? 0 : left.reduce((a, b) => a + b, 0);
-  if (winner != null) s.scores[winner] += pts;
+  if (winner != null) { s.scores[winner] += pts; fx(s, 'out', 'Rummy!', winner, true); }
   s.last = { winner, pts, left };
   s.turn = null;
   if (winner != null && s.scores[winner] >= s.target) {

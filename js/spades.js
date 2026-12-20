@@ -6,6 +6,7 @@ GAMES.spades = {
   id: 'spades', name: 'Spades', min: 4, max: 4, bots: true, teams: true,
   blurb: 'Partners bid their tricks. Spades are always trumps.',
   lengths: { short: 'First team to 250', standard: 'First team to 500' },
+  options: [{ id: 'blindNil', label: 'Blind Nil (when 100 behind: bid Nil before looking, for 200)', on: false }],
   rules: [
     'Four players in two teams: your partner sits opposite. 13 cards each.',
     'Everyone <b>bids</b> the number of tricks they think they\'ll take. Your bid and your partner\'s add up to your team\'s contract. Bid <b>Nil</b> to say you\'ll take none.',
@@ -13,9 +14,10 @@ GAMES.spades = {
     'Spades can\'t be led until one has been played on another suit (unless you have only spades).',
     'Make your contract: 10 points a trick bid, plus 1 for each extra trick (a <b>bag</b>). Every 10 bags cost 100. Miss it: lose 10 a trick bid.',
     '<b>Nil:</b> +100 if you take no tricks, -100 if you take any. Your partner\'s bid stands on its own.',
+    '<b>Blind Nil</b> (a house rule): when your team is 100 or more behind, you can bid Nil before you look at your cards. +200 if it holds, -200 if not.',
   ],
   start(names, opts) {
-    const s = { names, target: opts.length === 'short' ? 250 : 500, scores: [0, 0], bags: [0, 0], dealer: 3, hand: 0, rnd: opts.rnd ?? rand, auto: null };
+    const s = { names, target: opts.length === 'short' ? 250 : 500, scores: [0, 0], bags: [0, 0], dealer: 3, hand: 0, rnd: opts.rnd ?? rand, auto: null, blindNil: opts.blindNil ?? false };
     spDeal(s);
     return s;
   },
@@ -25,9 +27,11 @@ GAMES.spades = {
     return [];
   },
   apply(s, i, m) {
+    if (s.phase === 'bid' && m.t === 'look' && s.turn === i && !s.looked[i]) { s.looked[i] = true; return true; }
     if (s.phase === 'bid' && m.t === 'bid' && s.turn === i) {
       const n = Math.floor(m.n);
-      if (!(n >= 0 && n <= 13)) return false;
+      if (!(n >= 0 && n <= 13) || (m.blind ? s.looked[i] || n : !s.looked[i])) return false; // blind: Nil, before looking
+      if (m.blind) { s.blind[i] = true; s.looked[i] = true; fx(s, 'say', 'Blind Nil!', i, true); }
       s.bids[i] = n;
       s.turn = (i + 1) % 4;
       if (s.bids.every(b => b != null)) s.phase = 'play';
@@ -37,6 +41,7 @@ GAMES.spades = {
       if (s.turn !== i || !spLegal(s, i).includes(m.c)) return false;
       s.hands[i] = without(s.hands[i], [m.c]);
       s.trick.push({ s: i, c: m.c });
+      if (m.c[1] === 'S' && !s.broken) fx(s, 'say', 'Spades broken!', i);
       if (m.c[1] === 'S') s.broken = true;
       if (s.trick.length < 4) s.turn = (i + 1) % 4;
       else { s.phase = 'collect'; s.winner = trickWinner(s.trick, 'S'); s.auto = 1100; }
@@ -62,9 +67,13 @@ GAMES.spades = {
   view(s, me) {
     const us = me % 2, legal = s.phase === 'play' && s.turn === me ? spLegal(s, me) : [];
     let status = null, buttons = [];
-    if (s.phase === 'bid' && s.turn === me) {
+    let bidding = null;
+    if (s.phase === 'bid' && s.turn === me && !s.looked[me]) {
+      status = 'You\'re 100 behind: Blind Nil, or look at your cards?';
+      buttons = [{ label: 'Blind Nil', move: { t: 'bid', n: 0, blind: true } }, { label: 'Look at my cards', move: { t: 'look' }, primary: true }];
+    } else if (s.phase === 'bid' && s.turn === me) { // the bid picker: - and + round a number, then Bid (or Nil)
       status = `Bid your tricks${s.bids[(me + 2) % 4] != null ? ` (partner bid ${spBidText(s.bids[(me + 2) % 4])})` : ''}`;
-      buttons = [{ label: 'Nil', move: { t: 'bid', n: 0 }, num: true }, ...Array.from({ length: 13 }, (_, k) => ({ label: String(k + 1), move: { t: 'bid', n: k + 1 }, num: true, primary: k + 1 === spGuess(s.hands[me]) }))];
+      bidding = { suggest: Math.max(1, spGuess(s.hands[me])), max: 13 };
     } else if (s.phase === 'collect') status = `${s.names[s.winner]} takes the trick`;
     else if (s.phase === 'play' && s.turn === me) status = !s.trick.length && !s.broken ? 'Your lead (no spades yet)' : 'Your turn';
     const contract = t => [t, t + 2].reduce((a, i) => a + (s.bids[i] || 0), 0), won = t => s.took[t] + s.took[t + 2];
@@ -72,10 +81,11 @@ GAMES.spades = {
       layout: 'ring',
       seats: [0, 1, 2, 3].map(i => ({
         team: i % 2, score: `${s.scores[i % 2]} pts`, cards: s.hands[i].length, dealer: i === s.dealer,
-        sub: s.bids[i] != null ? `Bid ${spBidText(s.bids[i])} · took ${s.took[i]}` : '', tag: i % 2 === us && i !== me ? 'Partner' : '',
+        sub: s.bids[i] != null ? `${s.blind[i] ? 'Blind Nil' : `Bid ${spBidText(s.bids[i])}`} · took ${s.took[i]}` : '', tag: i % 2 === us && i !== me ? 'Partner' : '',
       })),
-      hand: s.hands[me].map(c => ({ c, ok: legal.includes(c) })),
+      hand: s.looked[me] ? s.hands[me].map(c => ({ c, ok: legal.includes(c) })) : s.hands[me].map((_, k) => ({ c: `?${k}`, ok: false })), // (face down until you look)
       handMode: 'play',
+      bidding,
       center: [{ kind: 'trick', cards: s.trick.map(t => ({ c: t.c, seat: t.s })), winner: s.phase === 'collect' ? s.winner : null }],
       info: `Us ${s.scores[us]} (${s.bags[us]} bags), them ${s.scores[1 - us]} · to ${s.target}${s.phase !== 'bid' ? ` · Tricks ${won(us)}/${contract(us)}` : ''}${s.broken ? ' · ♠ broken' : ''}`,
       status, buttons,
@@ -88,6 +98,7 @@ GAMES.spades = {
   },
   bot(s, i) {
     if (s.phase === 'score') return { t: 'ready' };
+    if (s.phase === 'bid' && !s.looked[i]) return spBehind(s, i) >= 200 && Math.random() < 0.3 ? { t: 'bid', n: 0, blind: true } : { t: 'look' };
     if (s.phase === 'bid') {
       const guess = spGuess(s.hands[i]), partnerNil = s.bids[(i + 2) % 4] === 0;
       const nil = !partnerNil && guess <= 1 && !s.hands[i].some(c => (c[1] === 'S' && rankOf(c) >= 11) || c[0] === 'A' || c[0] === 'K');
@@ -98,11 +109,15 @@ GAMES.spades = {
 };
 
 const spBidText = n => (n === 0 ? 'Nil' : n == null ? '?' : String(n));
+const spBehind = (s, i) => s.scores[1 - (i % 2)] - s.scores[i % 2];
 function spDeal(s) {
   s.dealer = (s.dealer + 1) % 4;
   const d = shuffle(newDeck(), s.rnd);
+  s.deals = (s.deals ?? 0) + 1;
   s.hands = [0, 1, 2, 3].map(i => sortCards(d.slice(i * 13, i * 13 + 13)));
   s.bids = [null, null, null, null];
+  s.blind = [false, false, false, false];
+  s.looked = [0, 1, 2, 3].map(i => !s.blindNil || spBehind(s, i) < 100); // Blind Nil: cards stay face down until you choose
   s.took = [0, 0, 0, 0];
   s.trick = [];
   s.broken = false;
@@ -122,9 +137,10 @@ function spEndHand(s) {
     const seats = [t, t + 2];
     let bags = 0;
     for (const i of seats) if (s.bids[i] === 0) { // nil: its tricks don't help the partner, and count as bags
-      pts[t] += s.took[i] ? -100 : 100;
+      pts[t] += (s.took[i] ? -100 : 100) * (s.blind[i] ? 2 : 1);
       bags += s.took[i];
       notes.push(`${s.names[i]}'s Nil ${s.took[i] ? 'failed' : 'held'}`);
+      fx(s, 'nil', s.took[i] ? 'Nil failed' : 'Nil made!', i, !s.took[i]);
     }
     const bid = seats.reduce((a, i) => a + (s.bids[i] || 0), 0), took = seats.reduce((a, i) => a + (s.bids[i] ? s.took[i] : 0), 0);
     if (bid) {

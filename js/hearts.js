@@ -45,6 +45,8 @@ GAMES.hearts = {
       if (s.turn !== i || !hLegal(s, i).includes(m.c)) return false;
       s.hands[i] = without(s.hands[i], [m.c]);
       s.trick.push({ s: i, c: m.c });
+      if (m.c[1] === 'H' && !s.broken) fx(s, 'say', 'Hearts broken!', i);
+      if (m.c === 'QS') fx(s, 'queen', 'The Queen!', i, true);
       if (m.c[1] === 'H') s.broken = true;
       s.got[i] = [];
       if (s.trick.length < 4) s.turn = (i + 1) % 4;
@@ -102,6 +104,7 @@ GAMES.hearts = {
 
 function hDeal(s) {
   const d = shuffle(newDeck(), s.rnd);
+  s.deals = (s.deals ?? 0) + 1;
   s.hands = [0, 1, 2, 3].map(i => sortCards(d.slice(i * 13, i * 13 + 13)));
   s.pass = H_PASS[s.hand % 4];
   s.passed = s.pass ? [null, null, null, null] : [1, 1, 1, 1];
@@ -124,6 +127,7 @@ function hEndHand(s) {
   const add = moon >= 0 ? pts.map((_, i) => (i === moon ? 0 : 26)) : pts;
   add.forEach((p, i) => { s.scores[i] += p; });
   s.last = { pts: add, moon: moon >= 0 ? moon : null };
+  if (moon >= 0) fx(s, 'moon', 'Shot the moon!', moon, true);
   if (Math.max(...s.scores) >= s.target) {
     const places = [0, 1, 2, 3].sort((a, b) => s.scores[a] - s.scores[b]);
     s.phase = 'done';

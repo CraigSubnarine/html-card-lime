@@ -8,6 +8,13 @@
 // Optional: canAct(s, seat) for moves out of turn (a Kalooki call), interrupt(s, isBot) -> [seat, move] for a computer
 // player's out-of-turn move, and delay(s) -> ms to think instead of the usual (so people have time to call).
 const GAMES = {};
+// A moment worth showing (a kick, Hang Jack, shooting the moon...): the screen plays each one once, as a call-out over
+// the table. big: a big moment (bigger banner, a shake, a fanfare). Also carries reactions sent in rooms.
+function fx(s, k, text, seat = null, big = false, extra = {}) {
+  (s.fx ??= []).push({ id: (s.fxId = (s.fxId ?? 0) + 1), k, text, seat, big, ...extra });
+  if (s.fx.length > 12) s.fx.shift();
+}
+const REACT_GAP = 1500; // ms between one player's reactions
 
 function createTable(gameId, seats, opts = {}, onChange = () => {}) {
   const G = GAMES[gameId];
@@ -30,10 +37,21 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
       v.game = G.id;
       v.over = s.over ?? null;
       v.mine = w.includes(i); // it's this player's move
+      v.fx = (s.fx ?? []).slice(-8);
+      v.deal = s.deals ?? 0; // goes up with every deal, so the screen can animate it
       if (v.status == null) v.status = v.mine ? 'Your turn' : w.length === 1 ? `${seats[w[0]].name} is thinking...` : '';
       return v;
     },
     pump,
+    // A reaction from a seat in a room (an index into the screen's own list, so nothing typed goes round).
+    react(i, r) {
+      const now = Date.now();
+      if (!Number.isInteger(r) || r < 0 || r > 40 || now - (T.lastReact[i] ?? 0) < REACT_GAP) return;
+      T.lastReact[i] = now;
+      fx(T.state, 'react', '', i, false, { r });
+      onChange(T);
+    },
+    lastReact: {},
     stop() { clearTimeout(timer); T.paused = true; },
     resume() { T.paused = false; pump(); },
   };

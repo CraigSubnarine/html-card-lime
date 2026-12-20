@@ -20,6 +20,7 @@ GAMES.well = {
     const s = { names, n, stacks: names.map(() => []), pile: [], owe: 0, last: null, flips: 0, outs: [], cap: opts.length === 'short' ? 150 : 3000, auto: null, phase: 'flip' };
     d.forEach((c, k) => s.stacks[k % n].push(c));
     s.turn = Math.floor((opts.rnd ?? rand)() * n);
+    s.deals = 1;
     s.auto = 1600;
     return s;
   },
@@ -36,6 +37,7 @@ GAMES.well = {
       const w = s.winner;
       s.stacks[w].push(...s.pile);
       s.said = `${s.names[w]} sucked the well! (${s.pile.length} cards)`;
+      fx(s, 'out', 'Sucked the well!', w, s.pile.length >= 8);
       s.pile = [];
       s.owe = 0;
       s.last = null;

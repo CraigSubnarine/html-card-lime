@@ -61,6 +61,7 @@ GAMES.kalooki = {
       s.calls[i]--;
       s.called = true;
       s.said[i] = `Called ${cardName(top)}`;
+      fx(s, 'say', 'Call!', i);
       return true;
     }
     if (s.turn !== i) return false;
@@ -82,6 +83,7 @@ GAMES.kalooki = {
       for (const x of melds) s.melds.push({ ...x, by: i });
       s.down[i] = true;
       s.said[i] = 'Laid down!';
+      fx(s, 'say', 'Down!', i);
     } else if (m.t === 'meld') {
       const cs = m.cs ?? [], x = s.down[i] && hasAll(h, cs) ? klMelds(cs)[0] : null;
       if (!x) return false;
@@ -96,6 +98,7 @@ GAMES.kalooki = {
       s.melds[k] = { ...meld, ...fit.meld };
       if (fit.joker) s.hands[i] = sortCards([...s.hands[i], fit.joker], true); // took a joker back from your own run
       s.said[i] = fit.swap ? 'Swapped a joker' : 'Tacked on';
+      if (fit.swap) fx(s, 'say', 'Joker!', i);
     } else if (m.t === 'discard') {
       if (!h.includes(m.c) || (isJoker(m.c) && !h.every(isJoker))) return false;
       s.hands[i] = without(h, [m.c]);
@@ -131,7 +134,7 @@ GAMES.kalooki = {
       buttons = [{ label: 'Meld', move: { t: 'meld' }, pick: 'valid' }, { label: 'Tack on', move: { t: 'layoff' }, pick: 'valid' }, { label: 'Discard', move: { t: 'discard' }, pick: 'valid', primary: true }];
     } else if (klCanCall(s, me)) buttons = [{ label: `Call ${cardName(top)} (${s.calls[me]} left)`, move: { t: 'call' } }];
     return {
-      layout: 'top',
+      layout: 'arc',
       seats: s.names.map((_, i) => ({ score: `${s.scores[i]} pts`, cards: s.hands[i].length, tag: s.said[i] ?? '', sub: [s.down[i] ? 'Down' : '', `${s.calls[i]} calls`].filter(Boolean).join(' · ') })),
       hand: s.hands[me].map(c => ({ c, ok: melding, got: mine && (c === s.took || c === s.drew) })),
       handMode: 'pick',
@@ -178,6 +181,7 @@ GAMES.kalooki = {
 function klDeal(s, first = false) {
   if (first || !s.void) s.dealer = (s.dealer + 1) % s.n;
   const d = shuffle(klDeck(), s.rnd);
+  s.deals = (s.deals ?? 0) + 1;
   s.hands = s.names.map(() => sortCards(d.splice(0, 12), true));
   while (isJoker(d[d.length - 1])) d.splice(Math.floor(s.rnd() * (d.length - 1)), 0, d.pop()); // never start the pile with a joker
   s.discard = [d.pop()];
@@ -211,6 +215,7 @@ function klEndRound(s, w) {
   const pts = s.hands.map(h => h.reduce((a, c) => a + klPenalty(c), 0));
   pts.forEach((p, i) => { s.scores[i] += p; });
   s.last = { winner: w, pts };
+  fx(s, 'out', 'Kalooki!', w, true);
   s.turn = null;
   if (s.round + 1 >= s.rounds) {
     s.phase = 'done';

@@ -42,13 +42,13 @@ GAMES.allfours = {
   apply(s, i, m) {
     const beggar = afNext(s.dealer);
     if (s.phase === 'beg' && i === beggar) {
-      if (m.t === 'stand' && !afMustBeg(s, i)) { s.said[i] = 'Stands'; afStartPlay(s); return true; }
-      if (m.t === 'beg') { s.said[i] = 'Begs'; s.phase = 'give'; return true; }
+      if (m.t === 'stand' && !afMustBeg(s, i)) { s.said[i] = 'Stands'; fx(s, 'say', 'I stand', i); afStartPlay(s); return true; }
+      if (m.t === 'beg') { s.said[i] = 'Begs'; fx(s, 'say', 'I beg!', i); s.phase = 'give'; return true; }
       return false;
     }
     if (s.phase === 'give' && i === s.dealer) {
-      if (m.t === 'give') { s.said[i] = 'Gives one'; afAdd(s, beggar % 2, 1, 'Take one'); if (!s.over) afStartPlay(s); return true; }
-      if (m.t === 'run') { s.said[i] = 'Runs the pack'; afRun(s); return true; }
+      if (m.t === 'give') { s.said[i] = 'Gives one'; fx(s, 'say', 'Take one!', i); afAdd(s, beggar % 2, 1, 'Take one'); if (!s.over) afStartPlay(s); return true; }
+      if (m.t === 'run') { s.said[i] = 'Runs the pack'; fx(s, 'say', 'Run the pack!', i); afRun(s); return true; }
       return false;
     }
     if (s.phase === 'play' && m.t === 'play') {
@@ -71,8 +71,8 @@ GAMES.allfours = {
     if (s.phase === 'collect') {
       const w = s.winner, jack = s.trick.find(t => t.c === 'J' + s.trump);
       if (jack) { // the jack of trumps: kept by its own team, or hung by the other
-        if (jack.s % 2 === w % 2) s.jack = { team: w % 2, n: 1, label: 'Jack' };
-        else s.jack = { team: w % 2, n: 3, label: 'Hang Jack!' };
+        if (jack.s % 2 === w % 2) { s.jack = { team: w % 2, n: 1, label: 'Jack' }; fx(s, 'say', 'Jack safe', w); }
+        else { s.jack = { team: w % 2, n: 3, label: 'Hang Jack!' }; fx(s, 'hang', 'HANG JACK!', w, true); }
       }
       s.won[w % 2].push(...s.trick.map(t => t.c));
       s.trick = [];
@@ -135,6 +135,7 @@ function afDeal(s) {
 // A fresh deal by the same dealer (also after running out of pack). Kick points already scored are kept.
 function afFresh(s) {
   const d = shuffle(newDeck(), s.rnd);
+  s.deals = (s.deals ?? 0) + 1;
   s.hands = [0, 1, 2, 3].map(() => sortCards(d.splice(0, 6)));
   s.deck = d;
   s.turned = [];
@@ -154,6 +155,7 @@ function afTurnUp(s) {
   const kick = { A: 1, J: 3, [s.o.tobago ? '2' : '6']: 2 }[c[0]];
   if (kick) {
     s.kicks.push(`${cardName(c)} +${kick}`);
+    fx(s, 'kick', `KICK! ${cardName(c)} +${kick}`, s.dealer, true);
     const t = s.dealer % 2;
     afAdd(s, t, s.o.kickWin ? kick : Math.min(kick, s.target - 1 - s.scores[t]), `Kick ${cardName(c)}`);
   }
@@ -164,6 +166,7 @@ function afRun(s) {
   while (!s.over) {
     if (s.deck.length < 13) { afFresh(s); s.said[s.dealer] = 'Ran out: new deal'; return; }
     for (let k = 0; k < 4; k++) { const i = (s.dealer + 3 * (k + 1)) % 4; s.hands[i] = sortCards([...s.hands[i], ...s.deck.splice(-3)]); }
+    s.deals++;
     afTurnUp(s);
     if (s.trump !== old) break;
   }

@@ -79,75 +79,124 @@
   .tabs button.on { background: var(--lime); color: #183008; }
   .big { font-size: 1.15rem; font-weight: 800; }
 
-  /* ---------- The table ---------- */
+  /* ---------- The table: an oval of felt in a wooden rim, everyone's avatar round the edge, you at the bottom ---------- */
   #table { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 900px; margin: 0 auto;
     padding: 0 0 max(6px, env(safe-area-inset-bottom)); }
-  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 0; padding-top: max(6px, env(safe-area-inset-top)); }
+  #bar { flex: none; position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 8px 0; padding-top: max(6px, env(safe-area-inset-top)); }
   #bar button { min-height: 44px; width: 44px; padding: 0; display: grid; place-items: center; }
   #bar button svg { width: 22px; height: 22px; }
   #info { flex: 1; font-size: .85rem; color: var(--muted); line-height: 1.2; }
   #roomTag { font: 1rem "Lilita One", sans-serif; letter-spacing: .12em; color: var(--gold); padding: 4px 8px; border-radius: 8px; background: #0a2616; }
-  #felt { flex: 1; min-height: 0; position: relative; margin: 6px 6px 0; border-radius: 28px; overflow: hidden;
-    background: radial-gradient(ellipse at 50% 45%, #2a8a54, var(--felt) 45%, var(--felt2)); box-shadow: inset 0 0 0 5px #0c3a20, inset 0 0 40px #0006; }
-  #seats { position: absolute; inset: 0; pointer-events: none; }
-  #felt.top #seats { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 8px 0; }
-  .seat { position: absolute; width: 96px; padding: 5px 6px; border-radius: 14px; background: rgb(8 34 20 / .78); border: 2px solid transparent; text-align: center;
-    transform: translate(-50%, -50%); line-height: 1.15; transition: border-color .2s, box-shadow .2s; }
-  #felt.top .seat { position: relative; transform: none; flex: 0 1 108px; min-width: 76px; }
-  .seat .nm { font-weight: 800; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .seat .sc { font-size: .78rem; color: var(--muted); }
-  .seat .sub { font-size: .74rem; color: var(--lime); min-height: 0; }
-  .seat .tag { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; background: #ffffff1f; font-size: .74rem; font-weight: 800; }
-  #felt.compact .seat .mini, #felt.compact .seat .who, #felt.compact .seat .sub { display: none; } /* a short table: names and scores only */
-  #felt.compact .seat { padding: 3px 6px; }
+  #reacts { position: absolute; right: 8px; top: calc(100% + 4px); z-index: 8; width: min(310px, calc(100vw - 16px)); display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+    padding: 8px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 8px 24px #000a; }
+  #reacts button { min-height: 44px; padding: 0; font-size: 1.35rem; }
+  #reacts button.ph { grid-column: span 3; font-size: .88rem; }
+  #felt { flex: 1; min-height: 0; position: relative; margin: 16px 18px 8px; border-radius: 50% / 30%; border: 9px solid #6b3e1c;
+    background: radial-gradient(ellipse at 50% 40%, #2f9c5f, var(--felt) 52%, var(--felt2));
+    box-shadow: inset 0 0 0 2px #c8945a66, inset 0 0 46px #0008, 0 0 0 2px #2e1808, 0 12px 28px #000b; }
+  #felt.wide { border-radius: 26% / 50%; }
+  #felt.bj { border-radius: 16px 16px 50% 50% / 16px 16px 34% 34%; }
+  #felt.bj.wide { border-radius: 16px 16px 50% 50% / 16px 16px 56% 56%; }
+  #seats { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .seat { position: absolute; width: 84px; transform: translate(-50%, -50%); text-align: center; line-height: 1.12; }
+  .seat .av { position: relative; width: 46px; height: 46px; margin: 0 auto 2px; border-radius: 50%; display: grid; place-items: center;
+    font: 1.05rem "Lilita One", sans-serif; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px #0008;
+    background: radial-gradient(circle at 35% 30%, hsl(var(--h) 55% 56%), hsl(var(--h) 50% 30%)); border: 3px solid #f4efe0; box-shadow: 0 3px 8px #0009; }
+  .seat.team0 .av { border-color: var(--lime); } .seat.team1 .av { border-color: #ffa94d; }
+  .seat.turn .av { animation: turn 1.1s ease-in-out infinite; }
+  @keyframes turn { 0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px 3px rgb(255 216 74 / .65); } 50% { box-shadow: 0 0 0 5px var(--gold), 0 0 26px 9px rgb(255 216 74 / .4); } }
+  .seat.dim { opacity: .5; }
+  .seat .badge { position: absolute; top: -6px; right: -9px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #222; font: 12px/17px "Lilita One", sans-serif; border: 2px solid #222; }
+  .seat .cpu { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 6px; background: #0d2a18; color: var(--muted); font: 800 .56rem/1.45 Nunito, sans-serif; letter-spacing: .05em; }
+  .seat .nm { margin-top: 3px; font-weight: 800; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+  .seat .sc { display: inline-block; font-size: .72rem; padding: 0 6px; border-radius: 8px; background: rgb(0 0 0 / .45); white-space: nowrap; }
+  .seat .sub { font-size: .7rem; color: var(--lime); text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seat .tag { position: absolute; left: 50%; bottom: calc(100% - 2px); transform: translateX(-50%); white-space: nowrap; padding: 1px 8px; border-radius: 10px;
+    background: #fffdf4; color: #1a2a1e; font-size: .72rem; font-weight: 800; box-shadow: 0 2px 6px #0007; }
+  .seat .cnt { position: absolute; top: -6px; left: -13px; min-width: 19px; height: 26px; padding: 0 3px; border-radius: 4px; border: 2px solid #fff;
+    background: repeating-linear-gradient(45deg, #1c6a3a 0 3px, #8cc824 3px 5px); font: 800 .7rem/22px Nunito, sans-serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; box-shadow: 0 1px 3px #0008; }
+  .seat .mini.up { display: flex; justify-content: center; margin-top: 2px; }
+  .seat .mini.up .card { --w: 28px; margin-left: -8px; } .seat .mini.up .card:first-child { margin-left: 0; }
+  .seat .bet { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .78rem; text-shadow: 0 1px 2px #000; }
+  .seat.me .bet { top: 12px; left: calc(50% + 32px); transform: none; } /* yours: beside you, clear of the hand */
+  /* A short table (a phone held sideways): each player is one line, yours is under the table, and a trick lies in a row. */
+  #felt.compact .seat { display: flex; align-items: center; gap: 5px; text-align: left; }
+  #felt.compact .seat.me, #felt.compact .seat .sub, #felt.compact .seat .cpu, #felt.compact .seat .tag { display: none; }
+  #felt.compact .seat .av { flex: none; width: 30px; height: 30px; margin: 0; font-size: .8rem; border-width: 2px; }
+  #felt.compact .seat .nm { margin: 0; }
+  #felt.compact .seat .cnt { height: 20px; min-width: 15px; line-height: 16px; font-size: .62rem; top: -4px; left: -9px; }
   #felt.compact #center { flex-direction: row; gap: 14px; } /* the pot beside the cards */
-  .seat.turn { border-color: var(--gold); box-shadow: 0 0 14px rgb(255 216 74 / .5); }
-  .seat.dim { opacity: .55; }
-  .seat .badge { position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #222; font: 13px/20px "Lilita One", sans-serif; border: 2px solid #222; }
-  .seat .who { font-size: .66rem; color: var(--muted); }
-  .seat .mini { display: flex; justify-content: center; margin-top: 3px; height: 26px; }
-  .seat .mini .card { --w: 18px; margin-left: -10px; } .seat .mini .card:first-child { margin-left: 0; }
-  .seat .mini.up .card { --w: 26px; margin-left: -6px; }
-  .seat .mini.up { height: 36px; }
-  #center { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-  #felt.top #center { position: static; height: calc(100% - var(--seatsH, 80px)); overflow-y: auto; touch-action: pan-y; justify-content: flex-start; padding: 10px 8px 12px; }
+  #felt.compact .trick { display: flex; gap: 6px; width: auto; height: auto; }
+  #felt.compact .trick .card { position: relative; left: auto; top: auto; margin: 0 !important; }
+  /* Chips: a little stack and an amount. */
+  .stack { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; color: var(--gold); }
+  .stack i { display: block; width: 16px; height: 16px; margin-left: -11px; border-radius: 50%; background: var(--c); border: 3px dashed #fff; box-shadow: 0 1px 2px #0009; }
+  .stack i:first-child { margin-left: 0; }
+  .chip.fly { position: fixed; z-index: 13; width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 3px dashed #fff; box-shadow: 0 2px 4px #0009; pointer-events: none; }
+
+  #center { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
   .trick { position: relative; width: calc(var(--tw) * 3.4); height: calc(var(--tw) * 3.5); }
   .trick .card { position: absolute; left: 50%; top: 50%; }
   .board { display: flex; gap: 5px; justify-content: center; min-height: calc(var(--tw) * 1.42); }
   .board .slot { width: var(--tw); height: calc(var(--tw) * 1.42); border-radius: 7px; border: 2px dashed #ffffff30; }
-  .pot { font: 1.15rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .04em; min-height: 1.4em; }
-  .rows { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: center; }
-  .crow { display: flex; align-items: center; gap: 10px; padding: 4px 10px 4px 6px; border-radius: 14px; border: 2px solid transparent; max-width: 100%; }
-  .crow.hl { border-color: var(--gold); background: rgb(255 216 74 / .1); }
-  .crow .lab { width: 76px; text-align: right; font-size: .82rem; font-weight: 800; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
-  .crow .lab small { display: block; color: var(--gold); font-size: .8rem; }
-  .crow .cs { display: flex; }
-  .crow .cs .card { margin-left: calc(var(--tw) * -.45); } .crow .cs .card:first-child { margin-left: 0; }
-  .crow.mine .card { --w: calc(var(--tw) * 1.15); }
+  .pot { font: 1.15rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .04em; min-height: 1.4em; text-shadow: 0 2px 0 #0006; }
+  /* Blackjack: the dealer across the top, everyone's spot below, yours at the front. */
+  .spots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 14px; width: 100%; }
+  .spot { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 14px; border: 2px solid transparent; }
+  .spot.dealer { order: -1; flex-basis: 100%; } .spot.mine { order: 9; flex-basis: 100%; }
+  .spot.hl { border-color: var(--gold); background: rgb(255 216 74 / .1); }
+  .spot .cs { display: flex; min-height: calc(var(--w, var(--tw)) * 1.42); }
+  .spot .cs .card { margin-left: calc(var(--tw) * -.45); } .spot .cs .card:first-child { margin-left: 0; }
+  .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .74); }
+  .spot.mine .card { --w: calc(var(--tw) * 1.12); }
+  .spot .lab { font-size: .8rem; font-weight: 800; text-align: center; line-height: 1.15; text-shadow: 0 1px 2px #000; }
+  .spot .lab small { display: block; color: var(--gold); font-size: .82rem; }
+  .spot .ring { min-width: 54px; min-height: 30px; padding: 2px 8px; border-radius: 16px; border: 2px dashed #ffffff40; display: grid; place-items: center; }
+  .spot:not(.mine) .ring:empty { display: none; }
   .piles { display: flex; gap: 18px; justify-content: center; }
   .pile { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .78rem; font-weight: 800; color: var(--muted); background: none; border: 0; padding: 0; min-height: 0; }
   .pile.go .card { box-shadow: 0 0 0 3px var(--gold), 0 4px 10px #0008; }
   .pile .empty { width: var(--tw); height: calc(var(--tw) * 1.42); border-radius: 7px; border: 2px dashed #ffffff40; }
-  .melds { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; }
+  .melds { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: center; max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+  .meldgroup { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .meldgroup > span { font-size: .7rem; font-weight: 800; color: var(--muted); }
+  .meldgroup .row { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: center; }
   .meld { display: flex; background: none; border: 2px solid transparent; border-radius: 10px; padding: 3px; min-height: 0; }
-  .meld .card { --w: calc(var(--tw) * .78); margin-left: calc(var(--tw) * -.38); } .meld .card:first-child { margin-left: 0; }
+  .meld .card { --w: calc(var(--tw) * .72); margin-left: calc(var(--tw) * -.38); } .meld .card:first-child { margin-left: 0; }
   .meld.fits { border-color: var(--gold); background: rgb(255 216 74 / .12); }
-  #status { flex: none; margin: 6px 10px 0; min-height: 1.35em; text-align: center; font-weight: 800; color: var(--text); }
+  #status { flex: none; margin: 4px 10px 0; min-height: 1.35em; text-align: center; font-weight: 800; color: var(--text); }
   #status.mine { color: var(--gold); }
   #buttons { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 8px 0; min-height: 0; }
   #buttons button { min-width: 84px; padding: 0 12px; flex: 0 1 auto; }
-  #buttons button.num { min-width: 48px; padding: 0 6px; } /* a bid: Nil, 1 to 13 */
+  #buttons button.num { min-width: 48px; padding: 0 6px; }
+  #sortBtn { font-size: .85rem; }
+  /* Controls: poker's betting panel, blackjack's chip tray, the Spades bid picker. */
+  .panel { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .panel .row { display: flex; gap: 6px; justify-content: center; align-items: center; width: 100%; }
+  #buttons .panel .row > button { min-width: 0; flex: 1 1 0; padding: 0 6px; }
+  #buttons .presets button { font-size: .86rem; }
+  .slide input { flex: 1; min-width: 0; height: 44px; accent-color: var(--gold); touch-action: none; }
+  #buttons .slide > button { flex: none; width: 48px; font-size: 1.4rem; }
+  .amt { font: 1.4rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .03em; }
+  #buttons .pchip { flex: none; width: 56px; min-width: 0; height: 56px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #fff;
+    font: 1rem "Lilita One", sans-serif; background: radial-gradient(circle, var(--c) 50%, #ffffffcc 51% 58%, var(--c) 59%); border: 3px dashed #fff; box-shadow: 0 3px 8px #0009; text-shadow: 0 1px 2px #000; }
+  .tray .row:first-child { gap: 12px; }
+  #buttons .bidpick > button { flex: none; width: 56px; font-size: 1.5rem; }
+  .bidpick b { font: 2.1rem "Lilita One", sans-serif; color: var(--gold); min-width: 2.6ch; text-align: center; }
+  #buttons .panel > button { width: 100%; }
   #optRows .row { min-height: 44px; font-size: .92rem; text-align: left; }
+  /* Your hand: a fan along the bottom. */
   #handRow { flex: none; position: relative; }
   #handNote { text-align: center; font-size: .82rem; color: var(--lime); font-weight: 800; min-height: 0; margin-top: 4px; }
-  #sortBtn { font-size: .85rem; }
-  #hand { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 6px 4px; padding: 16px 6px 4px; }
+  #hand { position: relative; height: 120px; margin: 0 4px; }
   .card:disabled, .pile:disabled, .meld:disabled { opacity: 1; cursor: default; }
-  #hand .card { --w: var(--cw); cursor: pointer; transition: transform .14s, filter .14s, box-shadow .14s; }
-  #hand .card.sel { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--gold), 0 8px 14px #0009; }
+  #hand .card { position: absolute; --w: var(--cw); cursor: pointer; transform-origin: 50% 100%; touch-action: none;
+    transition: left .22s, top .22s, transform .16s, filter .14s, box-shadow .14s; }
+  #hand .card.sel { box-shadow: 0 0 0 3px var(--gold), 0 8px 14px #0009; }
   #hand.turn .card.no { filter: brightness(.55) saturate(.6); }
   #hand .card.got { box-shadow: 0 0 0 3px var(--lime), 0 4px 10px #0008; }
   #hand .card.win, .board .card.win { box-shadow: 0 0 0 3px var(--gold), 0 0 16px var(--gold); }
+  .card.ghost { z-index: 14; box-shadow: 0 16px 28px #000b; }
 
   /* A card: rank and suit in the corner, a big suit in the middle. The back is a lime-and-green weave. */
   .card { --w: var(--tw); width: var(--w); height: calc(var(--w) * 1.42); flex: none; position: relative; border-radius: calc(var(--w) * .12);
@@ -175,12 +224,25 @@
   #banner button { margin-top: 10px; width: 100%; }
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
   #fx .card { position: fixed; margin: 0; }
+  /* Call-outs for the big moments, reactions in rooms, confetti for a win. */
+  .callout { position: fixed; z-index: 15; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+    font: 1.1rem "Lilita One", sans-serif; letter-spacing: .03em; color: #1a2a1e; background: #fffdf4; padding: 3px 12px; border-radius: 12px; box-shadow: 0 4px 12px #0008; }
+  .callout.big { font-size: clamp(2rem, 10vw, 3.4rem); color: var(--gold); background: none; box-shadow: none; padding: 0; text-shadow: 0 4px 0 #5a2a10, 0 0 24px rgb(255 170 40 / .75); }
+  .callout.k-hang { color: #fff6c8; text-shadow: 0 0 6px #ffb020, 0 0 16px #ff6a00, 0 0 34px #ff2a00, 0 4px 0 #6a1a00; }
+  .callout.k-queen, .callout.k-moon { color: #ff9ab4; }
+  .flame { position: fixed; z-index: 14; width: 26px; height: 36px; pointer-events: none; border-radius: 50% 50% 46% 46% / 64% 64% 36% 36%;
+    background: radial-gradient(circle at 50% 72%, #fff6a0, #ffb020 38%, #ff4a00 66%, transparent 70%); }
+  .bubble { position: fixed; z-index: 15; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: 14px; background: #fff; color: #1a2a1e;
+    font-weight: 800; font-size: .92rem; white-space: nowrap; box-shadow: 0 4px 12px #0008; pointer-events: none; }
+  .bubble.emoji { font-size: 1.8rem; padding: 2px 8px; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+  .confetti { position: fixed; z-index: 30; top: -20px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; }
 
   /* Phones held sideways: everything a little smaller so the hand and the table both fit. */
   @media (max-height: 520px) {
     #bar { padding-top: 2px; } #felt { margin-top: 2px; }
     #buttons button { min-height: 44px; }
-    #hand { padding-top: 12px; }
+    #felt { margin: 10px 14px 4px; }
     h1 { font-size: 2.4rem; }
   }
 </style>
@@ -192,6 +254,8 @@
     <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
     <div id="info"></div>
     <span id="roomTag" hidden></span>
+    <button id="reactBtn" aria-label="Send a reaction" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg></button>
+    <div id="reacts" hidden></div>
   </div>
   <div id="felt"><div id="seats"></div><div id="center"></div></div>
   <p id="status" role="status" aria-live="polite"></p>
@@ -279,6 +343,7 @@
     <h2>SETTINGS</h2>
     <label class="row"><span>Sound</span><input type="checkbox" id="sound"></label>
     <label class="row"><span>Fast computer players</span><input type="checkbox" id="fast"></label>
+    <label class="row"><span>One tap plays a card</span><input type="checkbox" id="oneTap"></label>
     <label class="row" id="nameRow"><span>Your name</span></label>
     <input type="text" id="nameInput" maxlength="16" autocomplete="nickname" aria-label="Your name at the table">
     <p class="hint" id="nameNote">Shown at the table to the others in a room.</p>
@@ -330,5 +395,6 @@
 <script src="js/well.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/view.js"></script>
 </body>
 </html>
