@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d24">
+<title>Card Lime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f3d24; --felt: #1d7444; --felt2: #155a34; --panel: #173f2a; --panel2: #24583c; --line: #4f9a6a; --text: #f4fff2; --muted: #bfe0c8;
+    --lime: #b8ec4a; --gold: #ffd84a; --red: #d8283c; --ink: #1c2630;
+    --cw: 56px; /* card width in the hand (set from JS) */
+    --tw: 52px; /* card width on the table (set from JS) */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 600 15px/1.35 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  h1, h2 { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; margin: 0 0 6px; line-height: 1.05; letter-spacing: .02em; color: var(--lime); }
+  h1 { font-size: 3.3rem; text-shadow: 0 4px 0 #0a2616, 0 0 26px rgb(184 236 74 / .35); }
+  h2 { font-size: 1.8rem; }
+  p { margin: 4px 0 8px; }
+  button { font: inherit; font-weight: 800; font-size: 1.02rem; color: var(--text); background: var(--panel2); border: 2px solid var(--line);
+    border-radius: 14px; min-height: 48px; padding: 0 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button.primary { background: linear-gradient(#d8ff7a, #8cc824); color: #183008; border-color: #e8ffb0; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  input[type=text] { font: inherit; font-size: 18px; color: var(--text); background: #0a2616; border: 2px solid var(--line); border-radius: 12px; min-height: 48px; padding: 0 12px; width: 100%;
+    user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Menus ---------- */
+  #ui { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 12px; background: radial-gradient(circle at 50% 30%, #23784a, #0f3d24 70%); }
+  #ui.over-table { background: rgb(8 30 18 / .82); }
+  .screen { position: relative; width: min(100%, 440px); max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; border-radius: 22px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 10px 40px #0008; text-align: center; }
+  .screen > button, .screen > .pair > button { width: 100%; }
+  .pair { display: flex; gap: 8px; } .pair > * { flex: 1; }
+  .screen a { color: var(--muted); font-weight: 800; padding: 12px; }
+  .screen > .gear { position: absolute; top: 10px; right: 10px; width: 48px; padding: 0; display: grid; place-items: center; background: none; border-color: transparent; color: var(--muted); }
+  .screen > .gear.flag { right: auto; left: 10px; }
+  .gear svg { width: 26px; height: 26px; }
+  #main h1 { margin-top: 18px; }
+  .hint { color: var(--muted); font-size: .9rem; }
+  .err { color: #ffb0a0; font-weight: 800; min-height: 1.3em; margin: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 4px; font-weight: 800; }
+  .row input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--lime); }
+  .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .games button { min-height: 92px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+  .games button b { font: 1.15rem "Lilita One", sans-serif; font-weight: 400; color: var(--lime); letter-spacing: .02em; }
+  .games button small { font-size: .78rem; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .games button.soon { opacity: .5; border-style: dashed; }
+  .seg { display: flex; gap: 6px; } .seg button { flex: 1; min-height: 44px; padding: 0 6px; font-size: .9rem; }
+  .seg button.on { background: var(--lime); color: #183008; border-color: #e8ffb0; }
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 12px; font-weight: 800; }
+  .stepper button { width: 48px; padding: 0; font-size: 1.4rem; }
+  .stepper b { min-width: 7ch; }
+  .lengthNote { margin: -4px 0 0; }
+  #code { font: 3rem/1 "Lilita One", sans-serif; letter-spacing: .25em; color: var(--gold); margin: 0 0 4px; padding-left: .25em; user-select: all; -webkit-user-select: all; }
+  #codeInput { text-align: center; font: 2.4rem/1 "Lilita One", sans-serif; letter-spacing: .3em; text-transform: uppercase; min-height: 64px; }
+  .seatlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .seatlist li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 6px 0 14px; border-radius: 12px; background: var(--panel2); }
+  .seatlist li .n { flex: 1; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seatlist li .k { font-size: .8rem; color: var(--muted); }
+  .seatlist li button { min-height: 40px; width: 40px; padding: 0; }
+  .results { width: 100%; border-collapse: collapse; }
+  .results td, .results th { padding: 6px 8px; text-align: right; } .results td:first-child, .results th:first-child { text-align: left; }
+  .results th { font-size: .8rem; color: var(--muted); }
+  .results tr.me td { color: var(--gold); font-weight: 800; }
+  .results tr + tr td { border-top: 1px solid #ffffff1a; }
+  ol.howto { text-align: left; margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  ol.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  ol.board li { display: flex; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+  ol.board li.me { background: #3e6a1a; } ol.board .n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } ol.board .r { width: 2ch; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs button { flex: 1 1 40%; min-height: 40px; font-size: .88rem; padding: 0 6px; }
+  .tabs button.on { background: var(--lime); color: #183008; }
+  .big { font-size: 1.15rem; font-weight: 800; }
+
+  /* ---------- The table ---------- */
+  #table { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 900px; margin: 0 auto;
+    padding: 0 0 max(6px, env(safe-area-inset-bottom)); }
+  #bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 0; padding-top: max(6px, env(safe-area-inset-top)); }
+  #bar button { min-height: 44px; width: 44px; padding: 0; display: grid; place-items: center; }
+  #bar button svg { width: 22px; height: 22px; }
+  #info { flex: 1; font-size: .85rem; color: var(--muted); line-height: 1.2; }
+  #roomTag { font: 1rem "Lilita One", sans-serif; letter-spacing: .12em; color: var(--gold); padding: 4px 8px; border-radius: 8px; background: #0a2616; }
+  #felt { flex: 1; min-height: 0; position: relative; margin: 6px 6px 0; border-radius: 28px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #2a8a54, var(--felt) 45%, var(--felt2)); box-shadow: inset 0 0 0 5px #0c3a20, inset 0 0 40px #0006; }
+  #seats { position: absolute; inset: 0; pointer-events: none; }
+  #felt.top #seats { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 8px 0; }
+  .seat { position: absolute; width: 96px; padding: 5px 6px; border-radius: 14px; background: rgb(8 34 20 / .78); border: 2px solid transparent; text-align: center;
+    transform: translate(-50%, -50%); line-height: 1.15; transition: border-color .2s, box-shadow .2s; }
+  #felt.top .seat { position: relative; transform: none; flex: 0 1 108px; min-width: 76px; }
+  .seat .nm { font-weight: 800; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat .sc { font-size: .78rem; color: var(--muted); }
+  .seat .sub { font-size: .74rem; color: var(--lime); min-height: 0; }
+  .seat .tag { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 8px; background: #ffffff1f; font-size: .74rem; font-weight: 800; }
+  #felt.compact .seat .mini, #felt.compact .seat .who, #felt.compact .seat .sub { display: none; } /* a short table: names and scores only */
+  #felt.compact .seat { padding: 3px 6px; }
+  #felt.compact #center { flex-direction: row; gap: 14px; } /* the pot beside the cards */
+  .seat.turn { border-color: var(--gold); box-shadow: 0 0 14px rgb(255 216 74 / .5); }
+  .seat.dim { opacity: .55; }
+  .seat .badge { position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #222; font: 13px/20px "Lilita One", sans-serif; border: 2px solid #222; }
+  .seat .who { font-size: .66rem; color: var(--muted); }
+  .seat .mini { display: flex; justify-content: center; margin-top: 3px; height: 26px; }
+  .seat .mini .card { --w: 18px; margin-left: -10px; } .seat .mini .card:first-child { margin-left: 0; }
+  .seat .mini.up .card { --w: 26px; margin-left: -6px; }
+  .seat .mini.up { height: 36px; }
+  #center { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  #felt.top #center { position: static; height: calc(100% - var(--seatsH, 80px)); overflow-y: auto; touch-action: pan-y; justify-content: flex-start; padding: 10px 8px 12px; }
+  .trick { position: relative; width: calc(var(--tw) * 3.4); height: calc(var(--tw) * 3.5); }
+  .trick .card { position: absolute; left: 50%; top: 50%; }
+  .board { display: flex; gap: 5px; justify-content: center; min-height: calc(var(--tw) * 1.42); }
+  .board .slot { width: var(--tw); height: calc(var(--tw) * 1.42); border-radius: 7px; border: 2px dashed #ffffff30; }
+  .pot { font: 1.15rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .04em; min-height: 1.4em; }
+  .rows { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: center; }
+  .crow { display: flex; align-items: center; gap: 10px; padding: 4px 10px 4px 6px; border-radius: 14px; border: 2px solid transparent; max-width: 100%; }
+  .crow.hl { border-color: var(--gold); background: rgb(255 216 74 / .1); }
+  .crow .lab { width: 76px; text-align: right; font-size: .82rem; font-weight: 800; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
+  .crow .lab small { display: block; color: var(--gold); font-size: .8rem; }
+  .crow .cs { display: flex; }
+  .crow .cs .card { margin-left: calc(var(--tw) * -.45); } .crow .cs .card:first-child { margin-left: 0; }
+  .crow.mine .card { --w: calc(var(--tw) * 1.15); }
+  .piles { display: flex; gap: 18px; justify-content: center; }
+  .pile { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .78rem; font-weight: 800; color: var(--muted); background: none; border: 0; padding: 0; min-height: 0; }
+  .pile.go .card { box-shadow: 0 0 0 3px var(--gold), 0 4px 10px #0008; }
+  .pile .empty { width: var(--tw); height: calc(var(--tw) * 1.42); border-radius: 7px; border: 2px dashed #ffffff40; }
+  .melds { display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: center; }
+  .meld { display: flex; background: none; border: 2px solid transparent; border-radius: 10px; padding: 3px; min-height: 0; }
+  .meld .card { --w: calc(var(--tw) * .78); margin-left: calc(var(--tw) * -.38); } .meld .card:first-child { margin-left: 0; }
+  .meld.fits { border-color: var(--gold); background: rgb(255 216 74 / .12); }
+  #status { flex: none; margin: 6px 10px 0; min-height: 1.35em; text-align: center; font-weight: 800; color: var(--text); }
+  #status.mine { color: var(--gold); }
+  #buttons { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 8px 0; min-height: 0; }
+  #buttons button { min-width: 84px; padding: 0 12px; flex: 0 1 auto; }
+  #handRow { flex: none; position: relative; }
+  #handNote { text-align: center; font-size: .82rem; color: var(--lime); font-weight: 800; min-height: 0; margin-top: 4px; }
+  #sortBtn { position: absolute; right: 8px; top: -2px; min-height: 32px; padding: 0 10px; font-size: .78rem; z-index: 2; }
+  #hand { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 6px 4px; padding: 16px 6px 4px; }
+  .card:disabled, .pile:disabled, .meld:disabled { opacity: 1; cursor: default; }
+  #hand .card { --w: var(--cw); cursor: pointer; transition: transform .14s, filter .14s, box-shadow .14s; }
+  #hand .card.sel { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--gold), 0 8px 14px #0009; }
+  #hand.turn .card.no { filter: brightness(.55) saturate(.6); }
+  #hand .card.got { box-shadow: 0 0 0 3px var(--lime), 0 4px 10px #0008; }
+  #hand .card.win, .board .card.win { box-shadow: 0 0 0 3px var(--gold), 0 0 16px var(--gold); }
+
+  /* A card: rank and suit in the corner, a big suit in the middle. The back is a lime-and-green weave. */
+  .card { --w: var(--tw); width: var(--w); height: calc(var(--w) * 1.42); flex: none; position: relative; border-radius: calc(var(--w) * .12);
+    background: linear-gradient(#ffffff, #f1efe4); border: 1px solid #b8b4a0; box-shadow: 0 3px 8px #0007; color: var(--ink); padding: 0; min-height: 0;
+    font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; overflow: hidden; }
+  .card.red { color: var(--red); }
+  .card .r { position: absolute; left: 7%; top: 3%; font-size: calc(var(--w) * .36); line-height: 1; letter-spacing: -.04em; }
+  .card .s { position: absolute; left: 8%; top: 31%; font-size: calc(var(--w) * .28); line-height: 1; font-family: system-ui, sans-serif; }
+  .card .b { position: absolute; right: 6%; bottom: 2%; font-size: calc(var(--w) * .62); line-height: 1; font-family: system-ui, sans-serif; }
+  .card.face .b { font-family: "Lilita One", sans-serif; font-size: calc(var(--w) * .5); right: 9%; bottom: 6%; opacity: .9; }
+  .card.back { background: repeating-linear-gradient(45deg, #1c6a3a 0 4px, #8cc824 4px 6px, #1c6a3a 6px 10px); border: 2px solid #fff; }
+  .card.small .s, .card.small .b { display: none; }
+  .card.small .r { font-size: calc(var(--w) * .5); left: 10%; top: 6%; }
+  .card.small::after { content: attr(data-s); position: absolute; left: 10%; bottom: 4%; font-size: calc(var(--w) * .46); line-height: 1; font-family: system-ui, sans-serif; }
+
+  /* The end-of-hand summary, over the table. */
+  #summary { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgb(8 30 18 / .6); }
+  #summary .box { width: min(100%, 380px); padding: 18px; border-radius: 20px; background: var(--panel); border: 2px solid var(--line); text-align: center; box-shadow: 0 10px 40px #000a; }
+  #summary h2 { font-size: 1.5rem; }
+  #summary button { width: 100%; margin-top: 10px; }
+  #banner { position: fixed; left: 50%; top: 40%; z-index: 15; transform: translate(-50%, -50%); padding: 14px 18px; border-radius: 16px; background: var(--panel); border: 2px solid var(--gold);
+    text-align: center; font-weight: 800; box-shadow: 0 10px 30px #000a; width: min(90vw, 340px); }
+  #banner button { margin-top: 10px; width: 100%; }
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+  #fx .card { position: fixed; margin: 0; }
+
+  /* Phones held sideways: everything a little smaller so the hand and the table both fit. */
+  @media (max-height: 520px) {
+    #bar { padding-top: 2px; } #felt { margin-top: 2px; }
+    #buttons button { min-height: 44px; }
+    #hand { padding-top: 12px; }
+    h1 { font-size: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<div id="table" hidden>
+  <div id="bar">
+    <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg></button>
+    <div id="info"></div>
+    <span id="roomTag" hidden></span>
+  </div>
+  <div id="felt"><div id="seats"></div><div id="center"></div></div>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="buttons"></div>
+  <div id="handRow"><div id="handNote"></div><button id="sortBtn" hidden>Sort</button><div id="hand"></div></div>
+</div>
+<div id="summary" hidden><div class="box"><h2 id="sumTitle"></h2><table class="results" id="sumTable"></table><button class="primary" id="sumBtn">Next hand</button><p class="hint" id="sumWait" hidden>Waiting for the others...</p></div></div>
+<div id="banner" hidden><p id="bannerText"></p><button id="bannerBtn">Leave</button></div>
+<div id="fx"></div>
+
+<div id="ui">
+  <section class="screen" id="main">
+    <h1>CARD LIME</h1>
+    <p class="big" id="mainWins"></p>
+    <button class="primary" data-action="play">Play</button>
+    <button data-action="join">Join a room</button>
+    <button data-action="board">Leaderboard</button>
+    <a href="../">Back to Arcade</a>
+    <button class="gear" data-action="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button><!-- last but one, so the menu's first focus is Play -->
+    <button class="gear flag" data-arcade-suggest aria-label="Send a suggestion"></button><!-- the form is in arcade.js -->
+  </section>
+
+  <section class="screen" id="games" hidden>
+    <h2>PICK A GAME</h2>
+    <div class="games" id="gameList"></div>
+    <button data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="setup" hidden>
+    <h2 id="setupName"></h2>
+    <p class="hint" id="setupBlurb"></p>
+    <div class="stepper" id="countRow"><button data-count="-1" aria-label="Fewer players">−</button><b id="countText"></b><button data-count="1" aria-label="More players">+</button></div>
+    <div class="seg" id="lengthRow"><button data-length="short">Short game</button><button data-length="standard">Full game</button></div>
+    <p class="hint lengthNote" id="lengthNote"></p>
+    <button class="primary" data-action="solo" id="soloBtn">Play vs computer</button>
+    <button data-action="host">Host a room</button>
+    <div class="pair"><button data-action="rules">How to play</button><button data-action="back">Back</button></div>
+  </section>
+
+  <section class="screen" id="join" hidden>
+    <h2>JOIN A ROOM</h2>
+    <p class="hint">Type the 4-letter code from the host's screen.</p>
+    <input type="text" id="codeInput" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+    <p class="err" id="joinErr"></p>
+    <button class="primary" data-action="joinGo">Join</button>
+    <button data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="lobby" hidden>
+    <h2 id="lobbyName"></h2>
+    <p class="hint">Room code</p>
+    <p id="code"></p>
+    <button data-action="share" id="shareBtn">Share the room</button>
+    <p class="hint" id="lobbyNote"></p>
+    <ul class="seatlist" id="seatList"></ul>
+    <button data-action="addBot" id="addBotBtn">+ Computer player</button>
+    <button class="primary" data-action="deal" id="dealBtn">Deal</button>
+    <p class="hint" id="lobbyWait" hidden>Waiting for the host to deal...</p>
+    <button data-action="leave" id="lobbyLeave">Leave room</button>
+  </section>
+
+  <section class="screen" id="pause" hidden>
+    <h2>PAUSED</h2>
+    <p class="hint" id="pauseNote"></p>
+    <button class="primary" data-action="resume">Resume</button>
+    <button data-action="rules">How to play</button>
+    <button data-action="settings">Settings</button>
+    <button data-action="quit" id="quitBtn">Leave table</button>
+  </section>
+
+  <section class="screen" id="over" hidden>
+    <h2 id="overTitle"></h2>
+    <table class="results" id="overTable"></table>
+    <p class="hint" id="overNote"></p>
+    <p class="big" id="overWins"></p>
+    <p class="hint" id="overRank"></p>
+    <button class="signin" data-action="signin" hidden>Sign in to post your wins</button>
+    <button class="primary" data-action="again" id="againBtn">Play again</button>
+    <p class="hint" id="overWait" hidden>Waiting for the host...</p>
+    <button data-action="menu" id="overMenu">Main menu</button>
+  </section>
+
+  <section class="screen" id="settings" hidden>
+    <h2>SETTINGS</h2>
+    <label class="row"><span>Sound</span><input type="checkbox" id="sound"></label>
+    <label class="row"><span>Fast computer players</span><input type="checkbox" id="fast"></label>
+    <label class="row" id="nameRow"><span>Your name</span></label>
+    <input type="text" id="nameInput" maxlength="16" autocomplete="nickname" aria-label="Your name at the table">
+    <p class="hint" id="nameNote">Shown at the table to the others in a room.</p>
+    <button class="signin" data-action="signin" hidden>Sign in with Google</button>
+    <p class="hint signin" hidden>Sign in to put your wins on the leaderboard.</p>
+    <p class="acct" hidden>Playing as <b class="acctName"></b></p>
+    <div class="pair acct" hidden><button data-action="rename">Change name</button><button data-action="signout">Sign out</button></div>
+    <p class="hint acctMsg" hidden></p>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="rules" hidden>
+    <h2 id="rulesName"></h2>
+    <ol class="howto" id="rulesList"></ol>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="board" hidden>
+    <h2>LEADERBOARD</h2>
+    <div class="tabs" id="boardTabs"></div>
+    <p class="hint" id="boardWhat"></p>
+    <ol class="board" id="boardList"></ol>
+    <p class="hint" id="boardYou"></p>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="nameScreen" hidden>
+    <h2>YOUR NAME</h2>
+    <p class="hint">Shown on the leaderboard and at the table.</p>
+    <input type="text" id="acctNameInput" maxlength="20" autocomplete="nickname" aria-label="Leaderboard name">
+    <p class="err" id="acctNameErr"></p>
+    <button class="primary" data-action="saveName">Save</button>
+    <button data-action="back">Back</button>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="js/arcade.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/table.js"></script>
+<script src="js/hearts.js"></script>
+<script src="js/rummy.js"></script>
+<script src="js/holdem.js"></script>
+<script src="js/blackjack.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

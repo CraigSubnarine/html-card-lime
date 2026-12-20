@@ -1,0 +1,71 @@
+// Card Lime: runs one game at one table. Each game's rules are pure (js/hearts.js, ...); this adds the seats (you,
+// friends in a room, computer players), asks computer players for their moves after a short think, and steps the rules
+// on when they ask for a pause (a finished trick stays up a moment). The host's browser runs it; guests get views of it.
+//
+// A game is GAMES[id] = { id, name, min, max, bots, start(names, opts), waiting(s), apply(s, seat, move), advance(s),
+// view(s, seat), bot(s, seat) }. waiting(s) lists the seats that may act now; apply returns false for an illegal move;
+// s.auto (ms) asks for advance(s) after a pause; s.over = { places: [seats, best first] } ends the game.
+const GAMES = {};
+
+function createTable(gameId, seats, opts = {}, onChange = () => {}) {
+  const G = GAMES[gameId];
+  let timer = null;
+  const T = {
+    G, seats, // [{ name, kind: 'me' | 'guest' | 'bot', id, away }]
+    state: G.start(seats.map(s => s.name), opts),
+    paused: false,
+    speed: opts.speed ?? 1, // multiplies every wait: Fast cards 0.5, tests almost 0
+    isBot: i => seats[i].kind === 'bot' || !!seats[i].away, // a friend who dropped out is played for until they're back
+    act(i, move) {
+      if (T.state.over || !G.waiting(T.state).includes(i) || !G.apply(T.state, i, move)) return false;
+      changed();
+      return true;
+    },
+    view(i) {
+      const s = T.state, v = G.view(s, i), w = G.waiting(s);
+      v.seats = v.seats.map((x, k) => ({ ...x, name: seats[k].name, bot: seats[k].kind === 'bot', away: !!seats[k].away, you: k === i, turn: w.includes(k) }));
+      v.me = i;
+      v.game = G.id;
+      v.over = s.over ?? null;
+      v.mine = w.includes(i); // it's this player's move
+      if (v.status == null) v.status = v.mine ? 'Your turn' : w.length === 1 ? `${seats[w[0]].name} is thinking...` : '';
+      return v;
+    },
+    pump,
+    stop() { clearTimeout(timer); T.paused = true; },
+    resume() { T.paused = false; pump(); },
+  };
+  function changed() { onChange(T); pump(); }
+  // One timer at a time: the next computer move, or the rules' pause.
+  function pump() {
+    clearTimeout(timer);
+    const s = T.state;
+    if (T.paused || s.over) return;
+    const b = G.waiting(s).find(T.isBot);
+    if (b != null) {
+      timer = setTimeout(() => {
+        if (T.paused || !G.waiting(T.state).includes(b)) return pump();
+        if (G.apply(T.state, b, G.bot(T.state, b))) changed(); else { console.error('bot move refused', G.id, b); pump(); }
+      }, (['score', 'result'].includes(s.phase) ? 50 : 550 + Math.random() * 400) * T.speed); // (between hands: ready at once)
+    } else if (s.auto != null) {
+      timer = setTimeout(() => { if (T.state.auto != null) { G.advance(T.state); changed(); } }, s.auto * T.speed);
+    }
+  }
+  return T;
+}
+
+// Plays a whole game with computer players only and no timers (tools/check.js). Returns the number of moves made.
+function playOut(T, maxMoves = 20000, onMove = () => {}) {
+  let moves = 0;
+  while (!T.state.over && moves < maxMoves) {
+    const s = T.state, w = T.G.waiting(s);
+    if (w.length) {
+      const move = T.G.bot(s, w[0]);
+      if (!T.G.apply(s, w[0], move)) throw new Error(`${T.G.id}: bot move refused: ${JSON.stringify(move)} in phase ${s.phase}`);
+    } else if (s.auto != null) T.G.advance(s);
+    else throw new Error(`${T.G.id}: stuck in phase ${s.phase}`);
+    moves++;
+    onMove(T);
+  }
+  return moves;
+}
