@@ -33,24 +33,7 @@ GAMES.holdem = {
       if (s.ready.every(Boolean)) { s.auto = null; pkNewHand(s); }
       return true;
     }
-    if (s.phase !== 'bet' || s.turn !== i) return false;
-    const toCall = s.max - s.bet[i];
-    if (m.t === 'fold') { s.folded[i] = true; s.said[i] = 'Fold'; }
-    else if (m.t === 'check') { if (toCall) return false; s.said[i] = 'Check'; }
-    else if (m.t === 'call') { if (!toCall) return false; pkPut(s, i, Math.min(toCall, s.chips[i])); s.said[i] = s.chips[i] ? 'Call' : 'All in'; }
-    else if (m.t === 'raise') {
-      const to = Math.floor(m.to), all = s.bet[i] + s.chips[i];
-      if (!(to > s.max && to <= all && (to >= s.max + s.minRaise || to === all))) return false;
-      if (to - s.max >= s.minRaise) s.minRaise = to - s.max;
-      s.raises++;
-      pkPut(s, i, to - s.bet[i]);
-      s.said[i] = !s.chips[i] ? 'All in' : s.max ? `Raise ${to}` : `Bet ${to}`;
-      s.max = to;
-      s.acted.fill(false);
-    } else return false;
-    s.acted[i] = true;
-    pkNext(s, i);
-    return true;
+    return pkBetMove(s, i, m);
   },
   advance(s) {
     s.auto = null;
@@ -58,35 +41,11 @@ GAMES.holdem = {
     else if (s.phase === 'result') { s.ready.fill(true); pkNewHand(s); }
   },
   view(s, me) {
-    const pot = s.chips.length ? s.contrib.reduce((a, b) => a + b, 0) : 0;
-    const show = s.phase === 'result' && s.showdown;
-    const seats = s.names.map((_, i) => ({
-      score: s.chips[i] || s.in[i] ? `${s.chips[i]} chips` : 'Out',
-      sub: s.bet[i] ? `Bet ${s.bet[i]}` : '',
-      tag: s.result?.won[i] ? `Wins ${s.result.won[i]}` : s.said[i] ?? '',
-      dealer: i === s.button,
-      cards: !s.in[i] || s.folded[i] ? 0 : show && i !== me ? s.hole[i] : 2,
-      dim: !s.in[i] || s.folded[i],
-    }));
-    let buttons = [], status = null;
-    if (s.phase === 'bet' && s.turn === me) {
-      const toCall = s.max - s.bet[me], all = s.bet[me] + s.chips[me];
-      buttons.push({ label: 'Fold', move: { t: 'fold' } });
-      buttons.push(toCall ? { label: toCall >= s.chips[me] ? `All in ${all}` : `Call ${toCall}`, move: { t: 'call' }, primary: true } : { label: 'Check', move: { t: 'check' }, primary: true });
-      if (all > s.max && toCall < s.chips[me]) {
-        const sizes = [...new Set([s.max + s.minRaise, s.max + pot + toCall].filter(x => x < all))];
-        for (const to of sizes.slice(0, 2)) buttons.push({ label: `${s.max ? 'Raise to' : 'Bet'} ${to}`, move: { t: 'raise', to } });
-        buttons.push({ label: `All in ${all}`, move: { t: 'raise', to: all } });
-      }
-      status = toCall ? `${toCall} to call` : 'Your turn';
-    } else if (s.phase === 'result') {
-      status = s.result.lines.join(' · ');
-      if (!s.ready[me] && (s.in[me] || s.chips[me])) buttons = [{ label: 'Next hand', move: { t: 'ready' }, primary: true }];
-    }
-    const mine = s.hole[me] ?? [];
+    const pot = s.contrib.reduce((a, b) => a + b, 0), show = s.phase === 'result' && s.showdown, mine = s.hole[me] ?? [];
+    const { buttons, status } = pkActions(s, me, pot);
     return {
       layout: 'arc',
-      seats,
+      seats: pkSeats(s, me, show),
       hand: mine.map(c => ({ c, ok: false, win: show && s.result.best[me]?.includes(c) })),
       handMode: 'none',
       handNote: mine.length && s.board.length && !s.folded[me] ? bestHand([...mine, ...s.board]).name : '',
@@ -102,6 +61,55 @@ GAMES.holdem = {
   },
 };
 
+// One betting move (fold, check, call or raise to an amount) by the player to act. Shared with five-card draw.
+function pkBetMove(s, i, m) {
+  if (s.phase !== 'bet' || s.turn !== i) return false;
+  const toCall = s.max - s.bet[i];
+  if (m.t === 'fold') { s.folded[i] = true; s.said[i] = 'Fold'; }
+  else if (m.t === 'check') { if (toCall) return false; s.said[i] = 'Check'; }
+  else if (m.t === 'call') { if (!toCall) return false; pkPut(s, i, Math.min(toCall, s.chips[i])); s.said[i] = s.chips[i] ? 'Call' : 'All in'; }
+  else if (m.t === 'raise') {
+    const to = Math.floor(m.to), all = s.bet[i] + s.chips[i];
+    if (!(to > s.max && to <= all && (to >= s.max + s.minRaise || to === all))) return false;
+    if (to - s.max >= s.minRaise) s.minRaise = to - s.max;
+    s.raises++;
+    pkPut(s, i, to - s.bet[i]);
+    s.said[i] = !s.chips[i] ? 'All in' : s.max ? `Raise ${to}` : `Bet ${to}`;
+    s.max = to;
+    s.acted.fill(false);
+  } else return false;
+  s.acted[i] = true;
+  pkNext(s, i);
+  return true;
+}
+const pkSeats = (s, me, show) => s.names.map((_, i) => ({
+  score: s.chips[i] || s.in[i] ? `${s.chips[i]} chips` : 'Out',
+  sub: s.bet[i] ? `Bet ${s.bet[i]}` : '',
+  tag: s.result?.won[i] ? `Wins ${s.result.won[i]}` : s.said[i] ?? '',
+  dealer: i === s.button,
+  cards: !s.in[i] || s.folded[i] ? 0 : show && i !== me ? s.hole[i] : s.hole[i].length,
+  dim: !s.in[i] || s.folded[i],
+}));
+// The betting buttons and status for this seat (and Next hand after a showdown).
+function pkActions(s, me, pot) {
+  let buttons = [], status = null;
+  if (s.phase === 'bet' && s.turn === me) {
+    const toCall = s.max - s.bet[me], all = s.bet[me] + s.chips[me];
+    buttons.push({ label: 'Fold', move: { t: 'fold' } });
+    buttons.push(toCall ? { label: toCall >= s.chips[me] ? `All in ${all}` : `Call ${toCall}`, move: { t: 'call' }, primary: true } : { label: 'Check', move: { t: 'check' }, primary: true });
+    if (all > s.max && toCall < s.chips[me]) {
+      const sizes = [...new Set([s.max + s.minRaise, s.max + pot + toCall].filter(x => x < all))];
+      for (const to of sizes.slice(0, 2)) buttons.push({ label: `${s.max ? 'Raise to' : 'Bet'} ${to}`, move: { t: 'raise', to } });
+      buttons.push({ label: `All in ${all}`, move: { t: 'raise', to: all } });
+    }
+    status = toCall ? `${toCall} to call` : 'Your turn';
+  } else if (s.phase === 'result') {
+    status = s.result.lines.join(' · ');
+    if (!s.ready[me] && (s.in[me] || s.chips[me])) buttons = [{ label: 'Next hand', move: { t: 'ready' }, primary: true }];
+  }
+  return { buttons, status };
+}
+
 const pkLive = s => s.names.map((_, i) => i).filter(i => s.in[i] && !s.folded[i]);
 const pkNextSeat = (s, i, ok) => { for (let k = 1; k <= s.n; k++) { const j = (i + k) % s.n; if (ok(j)) return j; } return -1; };
 function pkPut(s, i, amt) { s.chips[i] -= amt; s.bet[i] += amt; s.contrib[i] += amt; }
@@ -115,8 +123,9 @@ function pkNewHand(s) {
   const deck = shuffle(newDeck(), s.rnd);
   s.deck = deck;
   s.in = s.names.map((_, i) => s.chips[i] > 0);
-  s.hole = s.names.map((_, i) => (s.in[i] ? [deck.pop(), deck.pop()] : null));
+  s.hole = s.names.map((_, i) => (!s.in[i] ? null : s.draw ? sortCards(deck.splice(-5)) : [deck.pop(), deck.pop()]));
   s.board = [];
+  s.discards = []; // (five-card draw's thrown cards)
   s.folded = s.names.map(() => false);
   s.bet = s.names.map(() => 0);
   s.contrib = s.names.map(() => 0);
@@ -144,6 +153,7 @@ function pkNext(s, i) {
   const next = pkNextSeat(s, i, j => s.in[j] && !s.folded[j] && s.chips[j] > 0 && (!s.acted[j] || s.bet[j] < s.max));
   if (next >= 0) { s.turn = next; return; }
   s.turn = null;
+  if (s.draw) return s.street === 0 ? drStartSwap(s) : pkAward(s, live); // (five-card draw: the swap, then the showdown)
   if (s.street === 3) return pkAward(s, live);
   s.phase = 'street';
   s.auto = 800;
@@ -230,7 +240,7 @@ function pkEquity(hole, board, opps, iters = PK_ITERS) {
 function pkBot(s, i) {
   const toCall = s.max - s.bet[i], all = s.bet[i] + s.chips[i];
   const pot = s.contrib.reduce((a, b) => a + b, 0), opps = pkLive(s).length - 1;
-  const eq = pkEquity(s.hole[i], s.board, opps);
+  const eq = s.draw ? drEquity(s.hole[i], opps) : pkEquity(s.hole[i], s.board, opps);
   const fair = 1 / (opps + 1), odds = toCall / (pot + toCall), r = Math.random();
   const bold = 0.85 + ((i * 37) % 10) / 25; // each seat plays a little differently
   const raise = to => ({ t: 'raise', to: Math.min(all, Math.max(to, s.max + s.minRaise)) });

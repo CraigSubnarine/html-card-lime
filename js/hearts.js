@@ -134,10 +134,6 @@ function hEndHand(s) {
     s.auto = 30000; // online, nobody waits forever on someone who wandered off
   }
 }
-const trickWinner = trick => {
-  const suit = trick[0].c[1];
-  return trick.filter(t => t.c[1] === suit).reduce((a, b) => (rankOf(b.c) > rankOf(a.c) ? b : a)).s;
-};
 function hLegal(s, i) {
   const h = s.hands[i];
   if (!s.trick.length) {

@@ -3,7 +3,8 @@
 // them through the real cards and buttons), checks the layout, the game over screen and the menus, then plays a room
 // with two players as two pages (a host and a guest) and checks the guest can't see the host's hand.
 // Saves screenshots to playtest-output/ and exits 1 on any failure or page error.
-// Run from this game's folder: node tools/playtest.js [--real]   (--real: the room goes through Supabase, not ?net=local)
+// Run from this game's folder: node tools/playtest.js [--real] [--new]   (--real: the rooms go through Supabase, not
+// ?net=local; --new: only the newest games, phone only)
 const path = require('path');
 const fs = require('fs');
 const { chromium } = (() => { try { return require('playwright'); } catch { return require('playwright-core'); } })();
@@ -53,7 +54,10 @@ async function step(P) {
     return T.G.bot(T.state, 0);
   });
   if (!m) return false;
+  const before = await page.evaluate(() => JSON.stringify(lime.app.T.state.hands ?? lime.app.T.state.hole ?? lime.app.T.state.phase));
   await pickAndAct(P, m);
+  // Count the kinds of move that really took effect (the table changed), to check the special ones were possible.
+  if (await page.evaluate(b => JSON.stringify(lime.app.T.state.hands ?? lime.app.T.state.hole ?? lime.app.T.state.phase) !== b || lime.app.T.state.phase !== 'draw', before)) (P.made ??= new Set()).add(m.t);
   return true;
 }
 async function pickAndAct(P, m) {
@@ -69,14 +73,18 @@ async function pickAndAct(P, m) {
   };
   const cards = async cs => { for (const c of cs) await tap(`#hand [data-c="${c}"]`); };
   if (m.t === 'play') { await cards([m.c, m.c]); }
-  else if (m.t === 'pass' || m.t === 'meld') { await cards(m.cs); await button(m.t); }
+  else if (m.t === 'pass' || m.t === 'meld' || m.t === 'down') { await cards(m.cs); await button(m.t); }
+  else if (m.t === 'swap') {
+    if (m.cs.length) { await cards(m.cs); await button('swap'); }
+    else await tap(`#buttons [data-bi="${await page.evaluate(() => lime.app.view.buttons.findIndex(b => b.move.cs?.length === 0))}"]`);
+  }
   else if (m.t === 'discard') { await cards([m.c]); await button('discard'); }
   else if (m.t === 'layoff') { await cards([m.c]); await tap(`.meld[data-meld="${m.m}"]`); }
   else if (m.t === 'draw') { if (m.from === 'stock') await tap('.pile[data-mi="0"]'); else await button('draw'); }
   else if (m.t === 'ready') { if (await P.shown('summary')) await tap('#sumBtn'); else await button('ready'); }
   else await button(m.t);
 }
-// Plays until the game over screen, making our moves through the page. Returns the number of our moves.
+// Plays until the game over screen, making our moves through the page. Returns the number of our moves (-1: never ended).
 async function playToEnd(P, cap = 900) {
   let moves = 0, idle = 0;
   while (moves < cap && idle < 600) {
@@ -84,7 +92,7 @@ async function playToEnd(P, cap = 900) {
     try { if (await step(P)) { moves++; idle = 0; } else { idle++; await P.page.waitForTimeout(25); } }
     catch (e) { idle++; await P.page.waitForTimeout(50); if (idle % 50 === 0) console.log('   (retrying:', e.message.split('\n')[0], ')'); }
   }
-  return -moves;
+  return -1;
 }
 // Layout: nothing wider than the screen, hand cards fully on screen, seats clear of each other and of the cards in the middle.
 async function layoutCheck(P, name) {
@@ -115,9 +123,16 @@ async function soloGames(browser, label, opts) {
   await shot(`${label}-menu.png`);
   const gearOk = await page.evaluate(() => { const g = document.querySelector('#main .gear:not(.flag)').getBoundingClientRect(); const m = document.getElementById('main').getBoundingClientRect(); return g.width <= 60 && g.right > m.right - 70; });
   check(`${label}: settings gear in the corner`, gearOk);
-  for (const [g, count] of [['hearts', 4], ['rummy', 3], ['holdem', 4], ['blackjack', 1]]) {
+  const games = process.argv.includes('--new') ? [['allfours', 4], ['spades', 4], ['kalooki', 3], ['draw', 3], ['well', 2]]
+    : [['allfours', 4], ['hearts', 4], ['spades', 4], ['rummy', 3], ['kalooki', 3], ['holdem', 4], ['draw', 3], ['blackjack', 1], ['well', 2]];
+  for (const [g, count] of games) {
     await tap('[data-action=play]');
     await tap(`[data-game=${g}]`);
+    if (g === 'allfours') {
+      const opts = await page.evaluate(() => [...document.querySelectorAll('#optRows input')].map(i => `${i.dataset.opt}:${i.checked}`).join(' '));
+      check(`${label} allfours: house rules in setup`, opts === 'mustBeg:true noUnder:true kickWin:true tobago:false', opts);
+      await shot(`${label}-allfours-setup.png`);
+    }
     // set the number of players
     for (let k = 0; k < 6; k++) {
       const now = await page.evaluate(() => parseInt(document.getElementById('countText').textContent));
@@ -128,7 +143,10 @@ async function soloGames(browser, label, opts) {
     await tap('[data-action=solo]');
     await page.waitForFunction(() => !!lime.app.view, null, { timeout: 8000 });
     // A few moves in, look at the table.
-    for (let k = 0; k < 40 && !(await page.evaluate(g => { const v = lime.app.view; return g === 'hearts' ? v.center[0].cards.length >= 2 : g === 'rummy' ? v.center[1].melds.length > 0 || v.hand.length < 7 : g === 'holdem' ? v.center[0].cards.length >= 3 : v.center[0].rows.length > 1; }, g)); k++) {
+    for (let k = 0; k < 40 && !(await page.evaluate(({ g, k }) => {
+      const v = lime.app.view, c = v.center[0];
+      return ['hearts', 'spades', 'allfours'].includes(g) ? c.kind === 'trick' && c.cards.length >= 2 : g === 'rummy' || g === 'kalooki' ? v.center[1].melds.length > 0 || k > 30 : g === 'holdem' ? c.cards.length >= 3 : g === 'blackjack' ? c.rows.length > 1 : k > 8;
+    }, { g, k })); k++) {
       if (!(await step(P).catch(() => false))) await page.waitForTimeout(40);
     }
     await page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
@@ -157,8 +175,11 @@ async function soloGames(browser, label, opts) {
       await shot(`${label}-pause.png`);
       await tap('[data-action=resume]');
     }
+    P.made = new Set();
     const moves = await playToEnd(P);
-    check(`${label} ${g}: played to the end`, moves > 0, `${Math.abs(moves)} moves`);
+    check(`${label} ${g}: played to the end`, moves >= 0, `${moves} moves: ${[...P.made].join(' ')}`);
+    const need = { kalooki: ['down', 'discard'], allfours: ['play'], spades: ['bid', 'play'], rummy: ['draw', 'discard'], draw: [] }[g] ?? [];
+    check(`${label} ${g}: the special moves work through the buttons`, need.every(t => P.made.has(t)), [...P.made].join(' '));
     await page.waitForTimeout(200);
     await shot(`${label}-${g}-over.png`);
     const over = await page.evaluate(() => ({ title: document.getElementById('overTitle').textContent, rows: document.querySelectorAll('#overTable tr').length, wins: document.getElementById('overWins').textContent }));
@@ -182,7 +203,8 @@ async function guestStep(P) {
   const m = await page.evaluate(() => {
     const v = lime.app.view;
     if (!v || !v.mine || !document.getElementById('ui').hidden) return null;
-    if (v.handMode === 'play') { const c = v.hand.find(h => h.ok)?.c; return c ? { t: 'play', c } : null; }
+    const c = v.handMode === 'play' && v.hand.find(h => h.ok)?.c;
+    if (c) return { t: 'play', c };
     if (v.buttons[0]?.pick === 3) return { t: 'pass', cs: v.hand.slice(0, 3).map(h => h.c) };
     const b = v.buttons.find(b => b.move.t === 'stand' || b.move.t === 'ready') ?? v.buttons[0];
     return b ? { ...b.move } : null;
@@ -223,15 +245,16 @@ async function room(browser, game) {
   const hostCards = await A.page.evaluate(() => lime.app.T.state.hands?.[0] ?? []);
   check(`${tag}: the guest can't see the host's hand`, !hostCards.some(c => peek.includes(`"${c}"`)), hostCards.join(' '));
   if (game === 'hearts') check(`${tag}: the guest has their own 13 cards`, (await B.page.evaluate(() => lime.app.view.hand.length)) === 13);
+  if (game === 'allfours') check(`${tag}: the guest has 6 cards and the host as an opponent`, await B.page.evaluate(() => lime.app.view.hand.length >= 6 && lime.app.view.seats[0].team !== lime.app.view.seats[1].team));
   // Both play a while.
   let moves = 0;
-  for (let k = 0; k < 1500 && moves < (game === 'hearts' ? 24 : 10); k++) {
+  for (let k = 0; k < 1500 && moves < (game === 'blackjack' ? 10 : 24); k++) {
     let did = false;
     try { did = (await step(A)) || did; } catch {}
     try { did = (await guestStep(B)) || did; } catch {}
     if (did) moves++; else await A.page.waitForTimeout(30);
   }
-  check(`${tag}: host and guest both play`, moves >= (game === 'hearts' ? 24 : 10), `${moves} moves`);
+  check(`${tag}: host and guest both play`, moves >= (game === 'blackjack' ? 10 : 24), `${moves} moves`);
   await B.page.evaluate(() => document.getAnimations().forEach(a => a.finish()));
   await A.shot(`room-${game}-host.png`);
   await B.shot(`room-${game}-guest.png`);
@@ -264,12 +287,14 @@ async function room(browser, game) {
   url = srv.url;
   const browser = await chromium.launch();
   try {
+    const NEW = process.argv.includes('--new'); // (just the newest games, on the phone, plus an All Fours room)
     if (!REAL) {
       await soloGames(browser, 'phone', PHONE);
-      await soloGames(browser, 'desktop', DESKTOP);
+      if (!NEW) await soloGames(browser, 'desktop', DESKTOP);
     }
-    await room(browser, 'hearts');
-    await room(browser, 'blackjack');
+    if (!NEW) await room(browser, 'hearts');
+    if (!NEW) await room(browser, 'blackjack');
+    await room(browser, 'allfours');
   } catch (e) { check('playtest ran', false, e.stack); }
   await browser.close();
   srv.close();

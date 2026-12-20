@@ -7,10 +7,10 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['hearts', 'rummy', 'holdem', 'blackjack'];
-const SOON = [['All Fours', "Trinidad's own: kick, beg, hang jack"], ['Spades', 'Partners bid and take tricks'], ['Five-card draw', 'Old-school poker'], ['Kalooki', 'Trini contract rummy'], ['Suck the Well', 'Pure luck, no skill']];
+const LIVE = ['allfours', 'hearts', 'spades', 'rummy', 'kalooki', 'holdem', 'draw', 'blackjack', 'well'];
+const SOON = [];
 const BOT_NAMES = ['Tanty', 'Boysie', 'Ravi', 'Shella', 'Uncle B', 'Keisha'];
-const BOARD_WHAT = { hearts: 'Games won', rummy: 'Games won', holdem: 'Games won', blackjack: 'Best chips after the last hand' };
+const BOARD_WHAT = Object.fromEntries(LIVE.map(g => [g, g === 'blackjack' ? 'Best chips after the last hand' : 'Games won']));
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
 
@@ -129,9 +129,20 @@ function openSetup(id) {
   $('countText').textContent = `${soloCount()} players`;
   for (const b of document.querySelectorAll('[data-length]')) b.classList.toggle('on', b.dataset.length === app.length);
   $('lengthNote').textContent = G.lengths[app.length];
+  $('optRows').replaceChildren(...(G.options ?? []).map(o => {
+    const row = text('label', 'row'), box = document.createElement('input');
+    box.type = 'checkbox';
+    box.dataset.opt = o.id;
+    box.checked = gameOpts()[o.id];
+    row.append(text('span', '', o.label), box);
+    return row;
+  }));
   $('soloBtn').textContent = G.bots ? 'Play vs computer' : 'Play alone';
   if (id) showScreen('setup', true);
 }
+// This game's house rules: the defaults, changed by whatever was ticked last time.
+const gameOpts = (id = app.game) => ({ ...Object.fromEntries((GAMES[id].options ?? []).map(o => [o.id, o.on])), ...(store.get('lime-opts', {})[id] ?? {}) });
+const optsText = (id, o) => (GAMES[id].options ?? []).filter(x => o?.[x.id] != null && o[x.id] !== x.on).map(x => `${o[x.id] ? '' : 'not '}${x.label.toLowerCase()}`).join(', ');
 function openRules(id = app.view?.game ?? app.game) {
   const G = GAMES[id];
   $('rulesName').textContent = G.name.toUpperCase();
@@ -147,7 +158,7 @@ function startTable(seats) {
   app.sel.clear();
   app.gid++;
   app.overShown = null;
-  app.T = createTable(app.game, seats, { length: app.length, speed: speed() }, onTableChange);
+  app.T = createTable(app.game, seats, { ...gameOpts(), length: app.length, speed: speed() }, onTableChange);
   app.T.gid = `${myId}-${app.gid}`;
   $('summary').hidden = true;
   showTable();
@@ -192,7 +203,7 @@ async function startHost() {
   showLobby();
 }
 function lobbyData() {
-  return { game: app.game, length: app.length, code: app.code, playing: app.playing, seats: app.seats.map(s => ({ name: s.name, bot: s.kind === 'bot', away: !!s.away, id: s.id ?? null, host: s.kind === 'me' })) };
+  return { game: app.game, length: app.length, opts: gameOpts(), code: app.code, playing: app.playing, seats: app.seats.map(s => ({ name: s.name, bot: s.kind === 'bot', away: !!s.away, id: s.id ?? null, host: s.kind === 'me' })) };
 }
 // A guest says hello: back to their own seat, a free seat, or a computer player's seat. Returns why not, or null.
 function guestJoins(id, name) {
@@ -251,7 +262,8 @@ function showLobby(go = true) {
   $('lobbyName').textContent = G.name.toUpperCase();
   $('code').textContent = d.code;
   $('shareBtn').hidden = !host;
-  $('lobbyNote').textContent = `${G.lengths[d.length]}. ${host ? `Friends tap Join a room and type the code.${G.bots ? ' Empty seats get computer players.' : ''}` : ''}`;
+  const house = optsText(d.game, d.opts);
+  $('lobbyNote').textContent = `${G.lengths[d.length]}.${house ? ` House rules changed: ${house}.` : ''} ${host ? `Friends tap Join a room and type the code.${G.bots ? ' Empty seats get computer players.' : ''}` : ''}`;
   const list = $('seatList');
   list.replaceChildren(...d.seats.map((s, k) => {
     const li = document.createElement('li'), n = document.createElement('span'), w = document.createElement('span');
@@ -315,15 +327,23 @@ function send(move) {
 }
 
 // ---------- Drawing the table ----------
-const CARD_RE = /^[2-9TJQKA][SHDC]$/;
+const CARD_RE = /^([2-9TJQKA][SHDCshdc]|\*[1-4])$/; // (lowercase suits and jokers: Kalooki's two packs)
 function cardEl(c, tag = 'div', extra = '') {
   const el = document.createElement(tag);
   if (!CARD_RE.test(c)) { el.className = `card back ${extra}`; return el; }
-  el.className = `card ${isRed(c) ? 'red' : ''} ${'JQK'.includes(c[0]) ? 'face' : ''} ${extra}`;
   el.dataset.c = c;
-  el.dataset.s = SUIT_SYM[c[1]];
-  el.innerHTML = `<span class="r">${rankText(c)}</span><span class="s">${SUIT_SYM[c[1]]}</span><span class="b">${'JQK'.includes(c[0]) ? c[0] : SUIT_SYM[c[1]]}</span>`;
-  el.setAttribute('aria-label', `${rankText(c)} of ${SUIT_NAME[c[1]]}`);
+  if (isJoker(c)) {
+    el.className = `card joker ${extra}`;
+    el.dataset.s = '★';
+    el.innerHTML = '<span class="r">JOKER</span><span class="b">★</span>';
+    el.setAttribute('aria-label', 'Joker');
+    return el;
+  }
+  const su = suitOf(c);
+  el.className = `card ${isRed(c) ? 'red' : ''} ${'JQK'.includes(c[0]) ? 'face' : ''} ${extra}`;
+  el.dataset.s = SUIT_SYM[su];
+  el.innerHTML = `<span class="r">${rankText(c)}</span><span class="s">${SUIT_SYM[su]}</span><span class="b">${'JQK'.includes(c[0]) ? c[0] : SUIT_SYM[su]}</span>`;
+  el.setAttribute('aria-label', `${rankText(c)} of ${SUIT_NAME[su]}`);
   return el;
 }
 const text = (tag, cls, t) => { const el = document.createElement(tag); el.className = cls; el.textContent = t ?? ''; return el; };
@@ -357,7 +377,7 @@ function render(v) {
   $('status').textContent = out ? `You're out in ${ordinal(v.out)} place. Watching to the end.` : (v.status ?? '') + teach;
   $('status').classList.toggle('mine', !!v.mine);
   const me = v.seats[v.me];
-  $('handNote').textContent = [me.score, me.sub, me.tag, me.dealer ? 'Dealer' : '', v.handNote].filter(Boolean).join(' · ');
+  $('handNote').textContent = [me.score, me.sub, me.dealer ? 'Dealer' : '', v.handNote].filter(Boolean).join(' · ');
   drawSummary(v);
   layout();
   animate(prev, v, before);
@@ -412,7 +432,7 @@ function drawCenter(v) {
       box.append(t);
     } else if (item.kind === 'board') {
       const b = text('div', 'board');
-      for (let n = 0; n < 5; n++) {
+      for (let n = 0; n < (item.slots ?? 5); n++) {
         const c = item.cards[n];
         if (!c) { b.append(text('div', 'slot')); continue; }
         const el = cardEl(c, 'div', item.win?.includes(c) ? 'win' : '');
@@ -478,8 +498,6 @@ function drawHand(v) {
     el.disabled = v.handMode === 'none';
     box.append(el);
   }
-  $('sortBtn').hidden = !v.sortable || !v.hand.length;
-  $('sortBtn').textContent = app.sortRank ? 'Sort by suit' : 'Sort by rank';
   markMelds(v);
 }
 // With one card picked in rummy, the melds it can go on light up.
@@ -498,11 +516,17 @@ function drawButtons(v) {
     const el = document.createElement('button');
     el.textContent = b.label;
     el.dataset.bi = n;
-    if (b.primary) el.className = 'primary';
+    el.className = [b.primary && 'primary', b.num && 'num'].filter(Boolean).join(' ');
     if (b.pick === 'valid') el.disabled = !GAMES[v.game].valid?.(b.move.t, sel, v);
     else if (b.pick != null) el.disabled = sel.length !== b.pick;
     box.append(el);
   });
+  if (v.sortable && v.hand.length) { // (sorting is just for you: it never goes to the table)
+    const s = text('button', 'num', app.sortRank ? 'By suit' : 'By rank');
+    s.id = 'sortBtn';
+    s.setAttribute('aria-label', app.sortRank ? 'Sort your cards by suit' : 'Sort your cards by rank');
+    box.append(s);
+  }
 }
 function drawSummary(v) {
   const sm = v.summary;
@@ -517,10 +541,11 @@ function drawSummary(v) {
   for (const r of sm.rows) {
     const tr = document.createElement('tr');
     if (r.seat === v.me) tr.className = 'me';
-    tr.append(text('td', '', v.seats[r.seat].name));
+    tr.append(text('td', '', r.name ?? v.seats[r.seat].name));
     for (const c of r.cells) tr.append(text('td', '', String(c)));
     t.append(tr);
   }
+  $('sumNote').textContent = sm.note ?? '';
   $('sumBtn').hidden = sm.ready;
   $('sumWait').hidden = !sm.ready;
 }
@@ -530,8 +555,8 @@ function layout() {
   const v = app.view;
   if (!v || !onTable()) return;
   const hand = $('hand'), n = v.hand.length, W = hand.clientWidth - 12;
-  const rows = n > 8 && W < 600 && innerHeight > 520 ? 2 : 1, per = Math.max(1, Math.ceil(n / rows)); // (a phone held sideways has no height for two)
-  const cw = Math.max(34, Math.min(80, innerHeight * (rows > 1 ? 0.085 : 0.12), Math.floor((W - (per - 1) * 4) / per)));
+  const rows = n > 8 && W < 600 && innerHeight > 520 ? (n > 16 ? 3 : 2) : 1, per = Math.max(1, Math.ceil(n / rows)); // (a phone held sideways has no height for two)
+  const cw = Math.max(34, Math.min(80, innerHeight * (rows > 2 ? 0.065 : rows > 1 ? 0.085 : 0.12), Math.floor((W - (per - 1) * 4) / per)));
   document.documentElement.style.setProperty('--cw', `${cw}px`);
   const felt = $('felt'), FW = felt.clientWidth, FH = felt.clientHeight, center = $('center');
   let tw;
@@ -611,8 +636,8 @@ async function showOver(v) {
   if (!onTable() || app.view?.gid !== v.gid) return;
   $('summary').hidden = true;
   const place = v.over ? v.over.places.indexOf(v.me) + 1 : v.out;
-  const won = place === 1;
-  $('overTitle').textContent = won ? 'YOU WIN!' : `${ordinal(place).toUpperCase()} PLACE`;
+  const teams = !!v.over?.won, won = teams ? v.over.won.includes(v.me) : place === 1;
+  $('overTitle').textContent = won ? (teams ? 'YOUR TEAM WINS!' : 'YOU WIN!') : teams ? 'THEY WIN THIS ONE' : `${ordinal(place).toUpperCase()} PLACE`;
   const t = $('overTable');
   t.replaceChildren();
   if (v.over) {
@@ -621,8 +646,8 @@ async function showOver(v) {
     t.append(head);
     for (const r of v.over.rows) {
       const tr = document.createElement('tr');
-      if (r.seat === v.me) tr.className = 'me';
-      tr.append(text('td', '', v.seats[r.seat].name));
+      if (r.seat === v.me || (teams && r.seat % 2 === v.me % 2)) tr.className = 'me';
+      tr.append(text('td', '', r.name ?? v.seats[r.seat].name));
       for (const c of r.cells) tr.append(text('td', '', String(c)));
       t.append(tr);
     }
@@ -770,6 +795,11 @@ $('ui').addEventListener('click', e => {
   else if (a === 'saveName') saveName();
 });
 $('codeInput').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
+$('optRows').addEventListener('change', e => {
+  const all = store.get('lime-opts', {});
+  all[app.game] = { ...gameOpts(), [e.target.dataset.opt]: e.target.checked };
+  store.set('lime-opts', all);
+});
 $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinGo(); });
 $('acctNameInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
 $('nameInput').addEventListener('change', e => {

@@ -75,7 +75,7 @@
   ol.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   ol.board li { display: flex; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
   ol.board li.me { background: #3e6a1a; } ol.board .n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } ol.board .r { width: 2ch; color: var(--muted); }
-  .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs button { flex: 1 1 40%; min-height: 40px; font-size: .88rem; padding: 0 6px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs button { flex: 1 1 30%; min-height: 40px; font-size: .88rem; padding: 0 6px; }
   .tabs button.on { background: var(--lime); color: #183008; }
   .big { font-size: 1.15rem; font-weight: 800; }
 
@@ -136,9 +136,11 @@
   #status.mine { color: var(--gold); }
   #buttons { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 8px 0; min-height: 0; }
   #buttons button { min-width: 84px; padding: 0 12px; flex: 0 1 auto; }
+  #buttons button.num { min-width: 48px; padding: 0 6px; } /* a bid: Nil, 1 to 13 */
+  #optRows .row { min-height: 44px; font-size: .92rem; text-align: left; }
   #handRow { flex: none; position: relative; }
   #handNote { text-align: center; font-size: .82rem; color: var(--lime); font-weight: 800; min-height: 0; margin-top: 4px; }
-  #sortBtn { position: absolute; right: 8px; top: -2px; min-height: 32px; padding: 0 10px; font-size: .78rem; z-index: 2; }
+  #sortBtn { font-size: .85rem; }
   #hand { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 6px 4px; padding: 16px 6px 4px; }
   .card:disabled, .pile:disabled, .meld:disabled { opacity: 1; cursor: default; }
   #hand .card { --w: var(--cw); cursor: pointer; transition: transform .14s, filter .14s, box-shadow .14s; }
@@ -159,6 +161,8 @@
   .card.back { background: repeating-linear-gradient(45deg, #1c6a3a 0 4px, #8cc824 4px 6px, #1c6a3a 6px 10px); border: 2px solid #fff; }
   .card.small .s, .card.small .b { display: none; }
   .card.small .r { font-size: calc(var(--w) * .5); left: 10%; top: 6%; }
+  .card.joker { color: #7a2ad0; } .card.joker .r { font-size: calc(var(--w) * .26); top: 6%; letter-spacing: 0; }
+  .card.joker .b { font-size: calc(var(--w) * .55); }
   .card.small::after { content: attr(data-s); position: absolute; left: 10%; bottom: 4%; font-size: calc(var(--w) * .46); line-height: 1; font-family: system-ui, sans-serif; }
 
   /* The end-of-hand summary, over the table. */
@@ -192,9 +196,9 @@
   <div id="felt"><div id="seats"></div><div id="center"></div></div>
   <p id="status" role="status" aria-live="polite"></p>
   <div id="buttons"></div>
-  <div id="handRow"><div id="handNote"></div><button id="sortBtn" hidden>Sort</button><div id="hand"></div></div>
+  <div id="handRow"><div id="handNote"></div><div id="hand"></div></div>
 </div>
-<div id="summary" hidden><div class="box"><h2 id="sumTitle"></h2><table class="results" id="sumTable"></table><button class="primary" id="sumBtn">Next hand</button><p class="hint" id="sumWait" hidden>Waiting for the others...</p></div></div>
+<div id="summary" hidden><div class="box"><h2 id="sumTitle"></h2><table class="results" id="sumTable"></table><p class="hint" id="sumNote"></p><button class="primary" id="sumBtn">Next hand</button><p class="hint" id="sumWait" hidden>Waiting for the others...</p></div></div>
 <div id="banner" hidden><p id="bannerText"></p><button id="bannerBtn">Leave</button></div>
 <div id="fx"></div>
 
@@ -222,6 +226,7 @@
     <div class="stepper" id="countRow"><button data-count="-1" aria-label="Fewer players">−</button><b id="countText"></b><button data-count="1" aria-label="More players">+</button></div>
     <div class="seg" id="lengthRow"><button data-length="short">Short game</button><button data-length="standard">Full game</button></div>
     <p class="hint lengthNote" id="lengthNote"></p>
+    <div id="optRows"></div>
     <button class="primary" data-action="solo" id="soloBtn">Play vs computer</button>
     <button data-action="host">Host a room</button>
     <div class="pair"><button data-action="rules">How to play</button><button data-action="back">Back</button></div>
@@ -315,9 +320,14 @@
 <script src="js/cards.js"></script>
 <script src="js/table.js"></script>
 <script src="js/hearts.js"></script>
+<script src="js/allfours.js"></script>
+<script src="js/spades.js"></script>
 <script src="js/rummy.js"></script>
+<script src="js/kalooki.js"></script>
 <script src="js/holdem.js"></script>
+<script src="js/draw.js"></script>
 <script src="js/blackjack.js"></script>
+<script src="js/well.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 </body>

@@ -5,6 +5,8 @@
 // A game is GAMES[id] = { id, name, min, max, bots, start(names, opts), waiting(s), apply(s, seat, move), advance(s),
 // view(s, seat), bot(s, seat) }. waiting(s) lists the seats that may act now; apply returns false for an illegal move;
 // s.auto (ms) asks for advance(s) after a pause; s.over = { places: [seats, best first] } ends the game.
+// Optional: canAct(s, seat) for moves out of turn (a Kalooki call), interrupt(s, isBot) -> [seat, move] for a computer
+// player's out-of-turn move, and delay(s) -> ms to think instead of the usual (so people have time to call).
 const GAMES = {};
 
 function createTable(gameId, seats, opts = {}, onChange = () => {}) {
@@ -17,7 +19,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     speed: opts.speed ?? 1, // multiplies every wait: Fast cards 0.5, tests almost 0
     isBot: i => seats[i].kind === 'bot' || !!seats[i].away, // a friend who dropped out is played for until they're back
     act(i, move) {
-      if (T.state.over || !G.waiting(T.state).includes(i) || !G.apply(T.state, i, move)) return false;
+      if (T.state.over || !(G.canAct ? G.canAct(T.state, i) : G.waiting(T.state).includes(i)) || !G.apply(T.state, i, move)) return false;
       changed();
       return true;
     },
@@ -41,12 +43,13 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     clearTimeout(timer);
     const s = T.state;
     if (T.paused || s.over) return;
-    const b = G.waiting(s).find(T.isBot);
+    const extra = G.interrupt?.(s, T.isBot), b = extra ? extra[0] : G.waiting(s).find(T.isBot);
     if (b != null) {
       timer = setTimeout(() => {
-        if (T.paused || !G.waiting(T.state).includes(b)) return pump();
-        if (G.apply(T.state, b, G.bot(T.state, b))) changed(); else { console.error('bot move refused', G.id, b); pump(); }
-      }, (['score', 'result'].includes(s.phase) ? 50 : 550 + Math.random() * 400) * T.speed); // (between hands: ready at once)
+        const now = extra ? G.interrupt(T.state, T.isBot) : null;
+        if (T.paused || (extra ? now?.[0] !== b : !G.waiting(T.state).includes(b))) return pump();
+        if (G.apply(T.state, b, now ? now[1] : G.bot(T.state, b))) changed(); else { console.error('bot move refused', G.id, b); pump(); }
+      }, (['score', 'result'].includes(s.phase) ? 50 : G.delay?.(s) ?? 550 + Math.random() * 400) * T.speed); // (between hands: ready at once)
     } else if (s.auto != null) {
       timer = setTimeout(() => { if (T.state.auto != null) { G.advance(T.state); changed(); } }, s.auto * T.speed);
     }
@@ -58,10 +61,10 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
 function playOut(T, maxMoves = 20000, onMove = () => {}) {
   let moves = 0;
   while (!T.state.over && moves < maxMoves) {
-    const s = T.state, w = T.G.waiting(s);
-    if (w.length) {
-      const move = T.G.bot(s, w[0]);
-      if (!T.G.apply(s, w[0], move)) throw new Error(`${T.G.id}: bot move refused: ${JSON.stringify(move)} in phase ${s.phase}`);
+    const s = T.state, w = T.G.waiting(s), extra = T.G.interrupt?.(s, () => true);
+    if (extra || w.length) {
+      const [seat, move] = extra ?? [w[0], T.G.bot(s, w[0])];
+      if (!T.G.apply(s, seat, move)) throw new Error(`${T.G.id}: bot move refused: ${JSON.stringify(move)} in phase ${s.phase}`);
     } else if (s.auto != null) T.G.advance(s);
     else throw new Error(`${T.G.id}: stuck in phase ${s.phase}`);
     moves++;

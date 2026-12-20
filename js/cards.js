@@ -5,16 +5,23 @@ const RANKS = '23456789TJQKA';
 const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const SUIT_NAME = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
 const rankOf = c => RANKS.indexOf(c[0]) + 2; // 2..14, ace high
-const suitOf = c => c[1];
-const isRed = c => c[1] === 'H' || c[1] === 'D';
+// Kalooki uses two packs and jokers: the second pack's cards have a lowercase suit ('Qs'), jokers are '*1' to '*4'.
+const suitOf = c => c[1].toUpperCase();
+const isJoker = c => c[0] === '*';
+const isRed = c => !isJoker(c) && (suitOf(c) === 'H' || suitOf(c) === 'D');
 const rankText = c => (c[0] === 'T' ? '10' : c[0]);
-const cardName = c => rankText(c) + SUIT_SYM[c[1]];
+const cardName = c => (isJoker(c) ? 'Joker' : rankText(c) + SUIT_SYM[suitOf(c)]);
 
 const newDeck = (packs = 1) => {
   const d = [];
   for (let p = 0; p < packs; p++) for (const s of SUITS) for (const r of RANKS) d.push(r + s);
   return d;
 };
+// The seat that takes a trick ([{ s: seat, c: card }]): the highest trump, or else the highest card of the suit led.
+function trickWinner(trick, trump = null) {
+  const suit = trick.some(t => t.c[1] === trump) ? trump : trick[0].c[1];
+  return trick.filter(t => t.c[1] === suit).reduce((a, b) => (rankOf(b.c) > rankOf(a.c) ? b : a)).s;
+}
 // Fair dealing: the browser's crypto random numbers, not Math.random. Tests pass a seeded one instead.
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 function seeded(seed) { // mulberry32
@@ -34,9 +41,9 @@ function shuffle(a, rnd = rand) {
   return a;
 }
 // By suit, then by rank. aceLow puts aces first in their suit (rummy).
-const sortCards = (cs, aceLow = false) => [...cs].sort((a, b) => SUITS.indexOf(a[1]) - SUITS.indexOf(b[1]) || low(a, aceLow) - low(b, aceLow));
+const sortCards = (cs, aceLow = false) => [...cs].sort((a, b) => isJoker(a) - isJoker(b) || SUITS.indexOf(suitOf(a)) - SUITS.indexOf(suitOf(b)) || low(a, aceLow) - low(b, aceLow) || (a > b) - (a < b));
 const low = (c, aceLow) => (aceLow && c[0] === 'A' ? 1 : rankOf(c));
-const byRank = (cs, aceLow = false) => [...cs].sort((a, b) => low(a, aceLow) - low(b, aceLow) || SUITS.indexOf(a[1]) - SUITS.indexOf(b[1]));
+const byRank = (cs, aceLow = false) => [...cs].sort((a, b) => isJoker(a) - isJoker(b) || low(a, aceLow) - low(b, aceLow) || SUITS.indexOf(suitOf(a)) - SUITS.indexOf(suitOf(b)));
 const without = (cs, gone) => { const out = [...cs]; for (const g of gone) { const i = out.indexOf(g); if (i >= 0) out.splice(i, 1); } return out; };
 const hasAll = (cs, want) => without(cs, want).length === cs.length - want.length;
 

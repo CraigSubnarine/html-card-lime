@@ -3,20 +3,20 @@
 Card games with a regular deck, against the computer or with friends in online rooms. Plain HTML/CSS/JS, no engine.
 Live at https://craigsubnarine.github.io/html-card-lime/ (on the Arcade).
 
-**Games (step 1):** Hearts, Rummy, Texas Hold'em, Blackjack. Coming next: All Fours (Trinidad rules), Spades, five-card draw, then Kalooki and Suck the Well. Plan and design calls: `../card-lime-plan.md`.
+**Games:** All Fours (Trinidad rules), Hearts, Spades, Rummy, Kalooki (Trinidad rules), Texas Hold'em, Five-card draw, Blackjack, Suck the Well. Plan and design calls: `../card-lime-plan.md`.
 
 ## How to run
 
 Any static server from this folder, e.g. the `gamedev` preview (http://localhost:8765/html-card-lime/) or the `arcade` preview (http://localhost:8766/html-card-lime/). Online rooms need `https` or `localhost` (they use WebCrypto).
 
 - `node tools/check.js [games]`: rules check in Node. Computer players play whole games of every game; checks that no card or chip goes missing, that no view shows another player's hidden cards, plus poker hand ranks, side pots and rummy melds.
-- `node tools/playtest.js`: Playwright, phone (upright and sideways) and desktop. Plays a whole game of each game through real taps, checks layout and menus, then a 2-player room (host and guest pages, `?net=local`). Add `--real` for the room over the real Supabase server. Needs `NODE_PATH` set as in `GameDev/CLAUDE.md`. About 4 minutes.
+- `node tools/playtest.js`: Playwright, phone (upright and sideways) and desktop. Plays a whole game of each game through real taps (and checks the special moves, like Kalooki's lay down, really work through the buttons), checks layout and menus, then 2-player rooms (Hearts, Blackjack, All Fours; host and guest pages, `?net=local`). `--real`: the rooms over the real Supabase server. `--new`: just the newest games. Needs `NODE_PATH` set as in `GameDev/CLAUDE.md`. About 8 minutes.
 
 ## How it's built
 
 - `js/cards.js`: cards (`'QS'`), decks, crypto shuffling, a seeded RNG for tests, the poker hand ranker.
 - `js/table.js`: the table runner. Each game is a pure rules object (`start`, `waiting`, `apply`, `advance`, `view`, `bot`); the table seats people and computer players, times the computer moves and the rules' pauses (`s.auto`), and builds each seat's **view**: everything the screen needs and nothing that seat mustn't see.
-- `js/hearts.js`, `js/rummy.js`, `js/holdem.js`, `js/blackjack.js`: the rules, each with its own computer player (Hold'em's simulates the rest of the deal ~150 times to judge its hand).
+- `js/hearts.js`, `js/allfours.js`, `js/spades.js`, `js/rummy.js`, `js/kalooki.js`, `js/holdem.js`, `js/draw.js`, `js/blackjack.js`, `js/well.js`: the rules, each with its own computer player (Hold'em's simulates the rest of the deal ~150 times to judge its hand). Five-card draw reuses Hold'em's betting and side pots. Kalooki's calls are moves out of turn: the table's `canAct`, `interrupt` (a computer player's call) and `delay` hooks.
 - `js/net.js`: rooms over the Arcade's Supabase Realtime (no WebRTC: card games send few messages). The host's browser runs the table; guests only render the views it sends and send moves back. Each guest has its own channel with the host, encrypted (ECDH + AES-GCM), so nobody can read another hand off the network. A guest who drops out is played by the computer until they're back; a reload rejoins the same seat.
 - `js/ui.js`: one table screen for every game (seats round the felt, cards in the middle, your hand, buttons), menus, sound, saves and accounts. Names only ever go in with `textContent`; cards are drawn from checked codes, so a host can't inject anything into a guest's page.
 - `js/arcade.js`: the shared accounts file (same in every game).
@@ -24,13 +24,14 @@ Any static server from this folder, e.g. the `gamedev` preview (http://localhost
 ## Replay and competition
 
 - **Score:** games won in each game; Blackjack scores your chips after the last hand.
-- **Leaderboards:** one per game (`hearts`, `rummy`, `holdem`: games won; `blackjack`: best chips).
+- **Leaderboards:** one per game, named by the game's id (games won; `blackjack`: best chips).
 - **Versus:** online rooms (2-6 players, computer players fill empty seats), joined by a 4-letter code or a share link. Friends can take over a computer player's seat mid-game.
-- **Short or full games** for every game.
+- **Short or full games** for every game, and house rules where a game has them (All Fours).
+- **Teams:** All Fours and Spades are partner games (seats 0 and 2 against 1 and 3).
 
 ## Status
 
-Step 1 live (2026-12-19). Next: Craig plays it (alone and in a room with a friend), then All Fours, Spades and five-card draw.
+Step 1 live 2026-12-19 (Hearts, Rummy, Hold'em, Blackjack). Steps 2 and 3 live 2026-12-20: All Fours, Spades, Five-card draw, Kalooki, Suck the Well. Next: Craig plays them.
 
 ## Lessons
 

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['cards', 'table', 'hearts', 'blackjack', 'holdem', 'rummy']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'kalooki', 'holdem', 'draw', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -42,13 +42,42 @@ check('rummy: a run laid off at the top', rmFits(['QS', 'KS'], 'AS') && rmFits([
   check('holdem: side pots go to the best hand each player could win', s.chips.join() === '300,400,500', s.chips.join());
 }
 
+// ---------- All Fours by hand ----------
+{
+  const four = () => createTable('allfours', ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(11) });
+  let T = four(), s = T.state, beggar = afNext(s.dealer);
+  s.scores = [0, 0];
+  s.hands[beggar] = s.hands[beggar].filter(c => c[1] !== s.trump);
+  check('all fours: no trumps means you must beg', !T.G.apply(s, beggar, { t: 'stand' }) && T.G.apply(s, beggar, { t: 'beg' }) && s.phase === 'give');
+  const old = s.trump, had = s.hands.map(h => h.length);
+  T.G.apply(s, s.dealer, { t: 'run' });
+  const grew = s.hands.map((h, i) => h.length - had[i]);
+  check('all fours: running the pack deals 3 more each and a new trump (or a new deal)', s.phase === 'play' ? s.trump !== old && grew.every(g => g === grew[0] && (g === 3 || g === 6)) : s.hands.every(h => h.length === 6), `${grew}, trumps ${old} then ${s.trump}`);
+  T = four(); s = T.state;
+  Object.assign(s, { phase: 'play', trump: 'H', scores: [0, 0], o: { ...s.o, noUnder: true }, hands: [['QH', '2C'], ['JH', '3C'], ['4S', '5S'], ['9H', '6C']], trick: [{ s: 1, c: 'KD' }, { s: 2, c: '7H' }], turn: 3, held: [['QH'], ['JH'], [], ['9H']], won: [[], []], got: [[], []] });
+  check('all fours: no under-trumping (a lower trump only with nothing else to play)', afLegal(s, 3).join() === '9H,6C');
+  s.trick = [{ s: 0, c: 'QH' }, { s: 1, c: 'JH' }, { s: 2, c: '4S' }, { s: 3, c: '6C' }];
+  s.phase = 'collect'; s.winner = 0; s.hands = [[], [], [], []];
+  T.G.advance(s);
+  check('all fours: catching the jack is Hang Jack, 3 points', s.got[0].some(l => l.startsWith('Hang Jack')) && s.got[0].some(l => l.startsWith('High')), JSON.stringify(s.got));
+}
+
+// ---------- Kalooki melds ----------
+check('kalooki: a set with a joker and duplicates', klMelds(['7S', '7s', '*1']).some(m => m.type === 'set'));
+check('kalooki: a run with a joker in the gap', klMelds(['5H', '*2', '7H', '8H']).some(m => m.type === 'run' && m.lo === 5));
+check('kalooki: no going round the corner', !klMelds(['KH', 'AH', '2H', '3H']).length && klMelds(['JH', 'QH', 'KH', 'AH']).length === 1);
+check('kalooki: lay down two sets of different ranks only', !!klPartition(['7S', '7H', '7D', '9C', '9c', '*1'], [2, 0]) && !klPartition(['7S', '7H', '7D', '7s', '7h', '7d'], [2, 0]));
+check('kalooki: swap the real card for a joker in your own run', klFit({ type: 'run', suit: 'H', lo: 5, cards: ['5H', '*2', '7H', '8H'], by: 0 }, '6h', 0)?.joker === '*2');
+check("kalooki: in another player's run the joker moves to the end", klFit({ type: 'run', suit: 'H', lo: 5, cards: ['5H', '*2', '7H', '8H'], by: 1 }, '6H', 0)?.meld.cards.join() === '5H,6H,7H,8H,*2');
+
 // ---------- Whole games by computer players ----------
 const hidden = (T, me) => { // other players' secret cards, as they appear in a view
   const s = T.state, g = T.G.id, out = [];
   for (let j = 0; j < s.names.length; j++) {
     if (j === me) continue;
-    if (g === 'hearts' || g === 'rummy') out.push(...s.hands[j]);
-    if (g === 'holdem' && s.hole[j] && !(s.phase === 'result' && s.showdown && !s.folded[j])) out.push(...s.hole[j]);
+    if (['hearts', 'rummy', 'allfours', 'spades', 'kalooki'].includes(g)) out.push(...s.hands[j]);
+    if ((g === 'holdem' || g === 'draw') && s.hole[j] && !(s.phase === 'result' && s.showdown && !s.folded[j])) out.push(...s.hole[j]);
+    if (g === 'well') out.push(...s.stacks[j]);
   }
   return out;
 };
@@ -58,13 +87,20 @@ function conserve(T) {
   if (g === 'hearts') cards = [...s.hands.flat(), ...s.trick.map(t => t.c), ...s.taken.flat()];
   if (g === 'rummy') cards = [...s.hands.flat(), ...s.stock, ...s.discard, ...s.melds.flatMap(m => m.cards)];
   if (g === 'holdem' && s.hole) cards = [...s.hole.flat().filter(Boolean), ...s.board, ...s.deck];
-  if (cards && (cards.length !== 52 || new Set(cards).size !== 52)) return `${cards.length} cards, ${new Set(cards).size} different`;
-  if (g === 'holdem') { const total = s.chips.reduce((a, b) => a + b, 0) + (s.phase === 'result' || s.over ? 0 : s.contrib.reduce((a, b) => a + b, 0)); if (total !== s.n * PK_START) return `${total} chips`; }
+  if (g === 'draw' && s.hole) cards = [...s.hole.flat().filter(Boolean), ...s.deck, ...s.discards];
+  if (g === 'spades') cards = [...s.hands.flat(), ...s.trick.map(t => t.c)];
+  if (g === 'allfours') cards = [...s.hands.flat(), ...s.trick.map(t => t.c), ...s.won.flat(), ...s.turned, ...s.deck];
+  if (g === 'well') cards = [...s.stacks.flat(), ...s.pile];
+  const size = g === 'kalooki' ? 108 : 52;
+  if (g === 'kalooki') cards = [...s.hands.flat(), ...s.stock, ...s.discard, ...s.melds.flatMap(m => m.cards)];
+  if (g === 'spades' && s.phase !== 'bid') cards = null; // (taken tricks aren't kept, only counted)
+  if (cards && (cards.length !== size || new Set(cards).size !== size)) return `${cards.length} cards, ${new Set(cards).size} different`;
+  if (g === 'holdem' || g === 'draw') { const total = s.chips.reduce((a, b) => a + b, 0) + (s.phase === 'result' || s.over ? 0 : s.contrib.reduce((a, b) => a + b, 0)); if (total !== s.n * PK_START) return `${total} chips`; }
   return null;
 }
-const sizes = { hearts: [4], rummy: [2, 3, 4, 6], holdem: [2, 3, 6], blackjack: [1, 3, 5] };
+const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], kalooki: [2, 4, 6], holdem: [2, 3, 6], draw: [2, 4, 6], blackjack: [1, 3, 5], well: [2, 3, 4] };
 for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
-  const matches = g === 'holdem' ? Math.max(2, Math.round(N / 15)) : N;
+  const matches = g === 'holdem' || g === 'draw' ? Math.max(2, Math.round(N / 15)) : g === 'kalooki' ? Math.max(3, Math.round(N / 6)) : N;
   let moves = 0, lost = null, leak = null, err = null, hands = 0, won = Array(n).fill(0);
   const t0 = Date.now();
   for (let m = 0; m < matches && !err; m++) {
@@ -84,7 +120,7 @@ for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
     if (s.over) {
       won[s.over.places[0]]++;
       if (new Set(s.over.places).size !== n) err = `places ${s.over.places}`;
-      hands += s.hand ?? s.round ?? 0;
+      hands += s.hand ?? s.round ?? s.flips ?? 0;
     }
   }
   check(`${g} with ${n}: ${matches} games finish`, !err, err ?? `${Math.round(moves / matches)} moves, ${(hands / matches).toFixed(1)} hands a game, wins by seat ${won.join('/')}, ${Date.now() - t0} ms`);
