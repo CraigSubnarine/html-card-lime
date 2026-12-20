@@ -7,7 +7,7 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['allfours', 'hearts', 'spades', 'rummy', 'kalooki', 'holdem', 'draw', 'blackjack', 'well'];
+const LIVE = ['allfours', 'hearts', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'blackjack', 'well'];
 const SOON = [];
 const BOT_NAMES = ['Tanty', 'Boysie', 'Ravi', 'Shella', 'Uncle B', 'Keisha'];
 const BOARD_WHAT = Object.fromEntries(LIVE.map(g => [g, g === 'blackjack' ? 'Best chips after the last hand' : 'Games won']));
@@ -132,13 +132,18 @@ function openSetup(id) {
   $('setupBlurb').textContent = G.blurb;
   $('countRow').hidden = !G.bots || G.min === G.max;
   $('countText').textContent = `${soloCount()} players`;
-  for (const b of document.querySelectorAll('[data-length]')) b.classList.toggle('on', b.dataset.length === app.length);
+  const labels = G.lengthLabels ?? ['Short game', 'Full game'];
+  for (const b of document.querySelectorAll('[data-length]')) { b.classList.toggle('on', b.dataset.length === app.length); b.textContent = labels[b.dataset.length === 'short' ? 0 : 1]; }
   $('lengthNote').textContent = G.lengths[app.length];
+  // House rules: a tick box each, or a list to pick from (o.choices: [[value, label], ...]).
   $('optRows').replaceChildren(...(G.options ?? []).map(o => {
-    const row = text('label', 'row'), box = document.createElement('input');
-    box.type = 'checkbox';
+    const row = text('label', `row${o.choices ? ' pick' : ''}`), now = gameOpts()[o.id];
+    let box;
+    if (o.choices) {
+      box = document.createElement('select');
+      for (const [value, label] of o.choices) { const opt = text('option', '', label); opt.value = value; opt.selected = value === now; box.append(opt); }
+    } else { box = document.createElement('input'); box.type = 'checkbox'; box.checked = now; }
     box.dataset.opt = o.id;
-    box.checked = gameOpts()[o.id];
     row.append(text('span', '', o.label), box);
     return row;
   }));
@@ -147,7 +152,7 @@ function openSetup(id) {
 }
 // This game's house rules: the defaults, changed by whatever was ticked last time.
 const gameOpts = (id = app.game) => ({ ...Object.fromEntries((GAMES[id].options ?? []).map(o => [o.id, o.on])), ...(store.get('lime-opts', {})[id] ?? {}) });
-const optsText = (id, o) => (GAMES[id].options ?? []).filter(x => o?.[x.id] != null && o[x.id] !== x.on).map(x => `${o[x.id] ? '' : 'not '}${x.label.toLowerCase()}`).join(', ');
+const optsText = (id, o) => (GAMES[id].options ?? []).filter(x => o?.[x.id] != null && o[x.id] !== x.on).map(x => (x.choices ? `${x.label.toLowerCase()}: ${x.choices.find(c => c[0] === o[x.id])?.[1].toLowerCase() ?? ''}` : `${o[x.id] ? '' : 'not '}${x.label.toLowerCase()}`)).join(', ');
 function openRules(id = app.view?.game ?? app.game) {
   const G = GAMES[id];
   $('rulesName').textContent = G.name.toUpperCase();
@@ -498,7 +503,7 @@ $('ui').addEventListener('click', e => {
 $('codeInput').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
 $('optRows').addEventListener('change', e => {
   const all = store.get('lime-opts', {});
-  all[app.game] = { ...gameOpts(), [e.target.dataset.opt]: e.target.checked };
+  all[app.game] = { ...gameOpts(), [e.target.dataset.opt]: e.target.type === 'checkbox' ? e.target.checked : e.target.value };
   store.set('lime-opts', all);
 });
 $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinGo(); });

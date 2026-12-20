@@ -80,12 +80,12 @@ async function pickAndAct(P, m) {
     }
   };
   if (m.t === 'play') { await cards([m.c, m.c]); }
-  else if (m.t === 'pass' || m.t === 'meld' || m.t === 'down') { await cards(m.cs); await button(m.t); }
+  else if (['pass', 'meld', 'down', 'lay', 'give'].includes(m.t)) { if (m.cs) await cards(m.cs); await button(m.t); }
   else if (m.t === 'swap') {
     if (m.cs.length) { await cards(m.cs); await button('swap'); }
     else await tap(`#buttons [data-bi="${await page.evaluate(() => lime.app.view.buttons.findIndex(b => b.move.cs?.length === 0))}"]`);
   }
-  else if (m.t === 'discard') { await cards([m.c]); await button('discard'); }
+  else if (m.t === 'discard' || m.t === 'show') { await cards([m.c]); await button(m.t); }
   else if (m.t === 'layoff') { await cards([m.c]); await tap(`.meld[data-meld="${m.m}"]`); }
   else if (m.t === 'draw') { if (m.from === 'stock') await tap('.pile[data-mi="0"]'); else await button('draw'); }
   else if (m.t === 'bet') { // chips onto your spot, then Deal
@@ -180,8 +180,8 @@ async function soloGames(browser, label, opts) {
   await shot(`${label}-menu.png`);
   const gearOk = await page.evaluate(() => { const g = document.querySelector('#main .gear:not(.flag)').getBoundingClientRect(); const m = document.getElementById('main').getBoundingClientRect(); return g.width <= 60 && g.right > m.right - 70; });
   check(`${label}: settings gear in the corner`, gearOk);
-  const games = process.argv.includes('--new') ? [['allfours', 4], ['spades', 4], ['kalooki', 3], ['draw', 3], ['well', 2]]
-    : [['allfours', 4], ['hearts', 4], ['spades', 4], ['rummy', 3], ['kalooki', 3], ['holdem', 4], ['draw', 3], ['blackjack', 1], ['well', 2]];
+  const games = process.argv.includes('--new') ? [['rommie', 3], ['president', 4]]
+    : [['allfours', 4], ['hearts', 4], ['spades', 4], ['rummy', 3], ['rommie', 3], ['kalooki', 3], ['president', 4], ['holdem', 4], ['draw', 3], ['blackjack', 1], ['well', 2]];
   for (const [g, count] of games) {
     await tap('[data-action=play]');
     await tap(`[data-game=${g}]`);
@@ -253,7 +253,7 @@ async function soloGames(browser, label, opts) {
     P.made = new Set();
     const moves = await playToEnd(P);
     check(`${label} ${g}: played to the end`, moves >= 0, `${moves} moves: ${[...P.made].join(' ')}`);
-    const need = { kalooki: ['down', 'discard'], allfours: ['play'], spades: ['bid', 'play'], rummy: ['draw', 'discard'], draw: [] }[g] ?? [];
+    const need = { kalooki: ['down', 'discard'], allfours: ['play'], spades: ['bid', 'play'], rummy: ['draw', 'discard'], rommie: ['discard'], president: ['lay'], draw: [] }[g] ?? [];
     check(`${label} ${g}: the special moves work through the buttons`, need.every(t => P.made.has(t)), [...P.made].join(' '));
     await page.waitForTimeout(200);
     await shot(`${label}-${g}-over.png`);
@@ -281,6 +281,9 @@ async function guestStep(P) {
     const c = v.handMode === 'play' && v.hand.find(h => h.ok)?.c;
     if (c) return { t: 'play', c };
     if (v.betting) return { t: 'bet', n: 25 };
+    if (v.buttons.some(b => b.move.t === 'lay')) return v.top ? { t: 'pass' } : { t: 'lay', cs: [v.hand[0].c] }; // (President)
+    const give = v.buttons.find(b => b.move.t === 'give');
+    if (give) return { t: 'give', cs: v.hand.slice(0, give.pick).map(h => h.c) };
     if (v.bidding) return { t: 'bid', n: v.bidding.suggest };
     if (v.buttons[0]?.pick === 3) return { t: 'pass', cs: v.hand.slice(0, 3).map(h => h.c) };
     const b = v.buttons.find(b => b.move.t === 'stand' || b.move.t === 'ready') ?? v.buttons.find(b => !b.amount && b.move.t !== 'fold') ?? v.buttons[0];
@@ -371,7 +374,7 @@ async function room(browser, game) {
     }
     if (!NEW) await room(browser, 'hearts');
     if (!NEW) await room(browser, 'blackjack');
-    await room(browser, 'allfours');
+    await room(browser, NEW ? 'president' : 'allfours');
   } catch (e) { check('playtest ran', false, e.stack); }
   await browser.close();
   srv.close();

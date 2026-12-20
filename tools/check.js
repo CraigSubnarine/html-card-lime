@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'kalooki', 'holdem', 'draw', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -70,12 +70,25 @@ check('kalooki: lay down two sets of different ranks only', !!klPartition(['7S',
 check('kalooki: swap the real card for a joker in your own run', klFit({ type: 'run', suit: 'H', lo: 5, cards: ['5H', '*2', '7H', '8H'], by: 0 }, '6h', 0)?.joker === '*2');
 check("kalooki: in another player's run the joker moves to the end", klFit({ type: 'run', suit: 'H', lo: 5, cards: ['5H', '*2', '7H', '8H'], by: 1 }, '6H', 0)?.meld.cards.join() === '5H,6H,7H,8H,*2');
 
+// ---------- Rommie and President by hand ----------
+{
+  const seven = { size: 7, min: 3, end: 'full' }, three = { size: 3, min: 2, end: 'full' }, cs = t => t.split(' ');
+  check('rommie: a set of 4 and a run of 3 can show', roCanShow(seven, cs('7S 7H 7D 7C 4H 5H 6H')));
+  check('rommie: a run of 7 can show', roCanShow(seven, cs('2C 3C 4C 5C 6C 7C 8C')));
+  check('rommie: aces are low only', !roCanShow(seven, cs('QH KH AH 2S 2D 2C 9D')) && roBest(cs('AH 2H 3H'), 3).groups.length === 1);
+  check('rommie: two groups and 1 loose card only with that house rule', !roCanShow(seven, cs('7S 7H 7D 4H 5H 6H KC')) && roCanShow({ ...seven, end: 'loose' }, cs('7S 7H 7D 4H 5H 6H KC')));
+  check('rommie: no group at all makes an ace 11', roBest(cs('AS 5D 9C'), 2).pts === 25 && roBest(cs('AS 5D 5C'), 2).pts === 1);
+  check('rommie 3 cards: a pair is a group, but only 3 shows', roBest(cs('4H 5H 9C'), 2).pts === 9 && !roCanShow(three, cs('4H 5H 9C')) && roCanShow(three, cs('4H 5H 6H')));
+  check('president: beat it with as many cards, higher', prCanLay(cs('9S 9H'), { cs: cs('7S 7D'), rank: prRankOf('7S', false) }, false) && !prCanLay(cs('9S'), { cs: cs('7S 7D'), rank: 4 }, false) && !prCanLay(cs('9S 8H'), null, false));
+  check('president: a revolution flips the order', prRankOf('3S', true) > prRankOf('2S', true) && prRankOf('*1', true) > prRankOf('3S', true));
+}
+
 // ---------- Whole games by computer players ----------
 const hidden = (T, me) => { // other players' secret cards, as they appear in a view
   const s = T.state, g = T.G.id, out = [];
   for (let j = 0; j < s.names.length; j++) {
     if (j === me) continue;
-    if (['hearts', 'rummy', 'allfours', 'spades', 'kalooki'].includes(g)) out.push(...s.hands[j]);
+    if (['hearts', 'rummy', 'allfours', 'spades', 'kalooki', 'rommie', 'president'].includes(g)) out.push(...s.hands[j]);
     if ((g === 'holdem' || g === 'draw') && s.hole[j] && !(s.phase === 'result' && s.showdown && !s.folded[j])) out.push(...s.hole[j]);
     if (g === 'well') out.push(...s.stacks[j]);
   }
@@ -91,20 +104,23 @@ function conserve(T) {
   if (g === 'spades') cards = [...s.hands.flat(), ...s.trick.map(t => t.c)];
   if (g === 'allfours') cards = [...s.hands.flat(), ...s.trick.map(t => t.c), ...s.won.flat(), ...s.turned, ...s.deck];
   if (g === 'well') cards = [...s.stacks.flat(), ...s.pile];
-  const size = g === 'kalooki' ? 108 : 52;
+  if (g === 'rommie') cards = [...s.hands.flat(), ...s.stock, ...s.discard];
+  if (g === 'president') cards = [...s.hands.flat(), ...s.played];
+  const size = g === 'kalooki' ? 108 : g === 'president' && s.o.jokers ? 54 : 52;
   if (g === 'kalooki') cards = [...s.hands.flat(), ...s.stock, ...s.discard, ...s.melds.flatMap(m => m.cards)];
   if (g === 'spades' && s.phase !== 'bid') cards = null; // (taken tricks aren't kept, only counted)
   if (cards && (cards.length !== size || new Set(cards).size !== size)) return `${cards.length} cards, ${new Set(cards).size} different`;
   if (g === 'holdem' || g === 'draw') { const total = s.chips.reduce((a, b) => a + b, 0) + (s.phase === 'result' || s.over ? 0 : s.contrib.reduce((a, b) => a + b, 0)); if (total !== s.n * PK_START) return `${total} chips`; }
   return null;
 }
-const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], kalooki: [2, 4, 6], holdem: [2, 3, 6], draw: [2, 4, 6], blackjack: [1, 3, 5], well: [2, 3, 4] };
+const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], rommie: [2, 4, 6], kalooki: [2, 4, 6], president: [3, 4, 6], holdem: [2, 3, 6], draw: [2, 4, 6], blackjack: [1, 3, 5], well: [2, 3, 4] };
 for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
   const matches = g === 'holdem' || g === 'draw' ? Math.max(2, Math.round(N / 15)) : g === 'kalooki' ? Math.max(3, Math.round(N / 6)) : N;
   let moves = 0, lost = null, leak = null, err = null, hands = 0, won = Array(n).fill(0);
   const t0 = Date.now();
   for (let m = 0; m < matches && !err; m++) {
-    const T = createTable(g, Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'bot' })), { rnd: seeded(m * 7 + n), length: m % 2 ? 'short' : 'standard' });
+    const house = m % 2 ? { twoClears: true, revolution: true, jokers: true, win: 'titles', end: ['full', 'loose', 'any'][m % 3], blindNil: true } : {};
+    const T = createTable(g, Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'bot' })), { rnd: seeded(m * 7 + n), length: m % 2 ? 'short' : 'standard', ...house });
     try {
       moves += playOut(T, 40000, T => {
         lost ??= conserve(T) && `${conserve(T)} in phase ${T.state.phase}`;

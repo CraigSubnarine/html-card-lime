@@ -3,7 +3,7 @@
 Card games with a regular deck, against the computer or with friends in online rooms. Plain HTML/CSS/JS, no engine.
 Live at https://craigsubnarine.github.io/html-card-lime/ (on the Arcade).
 
-**Games:** All Fours (Trinidad rules), Hearts, Spades, Rummy, Kalooki (Trinidad rules), Texas Hold'em, Five-card draw, Blackjack, Suck the Well. Plan and design calls: `../card-lime-plan.md`.
+**Games:** All Fours (Trinidad rules), Hearts, Spades, Rummy, Rommie (Craig's rules), Kalooki (Trinidad rules), President, Texas Hold'em, Five-card draw, Blackjack, Suck the Well. Plan and design calls: `../card-lime-plan.md`.
 
 ## How to run
 
@@ -16,7 +16,7 @@ Any static server from this folder, e.g. the `gamedev` preview (http://localhost
 
 - `js/cards.js`: cards (`'QS'`), decks, crypto shuffling, a seeded RNG for tests, the poker hand ranker.
 - `js/table.js`: the table runner. Each game is a pure rules object (`start`, `waiting`, `apply`, `advance`, `view`, `bot`); the table seats people and computer players, times the computer moves and the rules' pauses (`s.auto`), and builds each seat's **view**: everything the screen needs and nothing that seat mustn't see.
-- `js/hearts.js`, `js/allfours.js`, `js/spades.js`, `js/rummy.js`, `js/kalooki.js`, `js/holdem.js`, `js/draw.js`, `js/blackjack.js`, `js/well.js`: the rules, each with its own computer player (Hold'em's simulates the rest of the deal ~150 times to judge its hand). Five-card draw reuses Hold'em's betting and side pots. Kalooki's calls are moves out of turn: the table's `canAct`, `interrupt` (a computer player's call) and `delay` hooks.
+- `js/hearts.js`, `js/allfours.js`, `js/spades.js`, `js/rummy.js`, `js/rommie.js`, `js/kalooki.js`, `js/president.js`, `js/holdem.js`, `js/draw.js`, `js/blackjack.js`, `js/well.js`: the rules, each with its own computer player (Hold'em's simulates the rest of the deal ~150 times to judge its hand). Five-card draw reuses Hold'em's betting and side pots. Kalooki's calls are moves out of turn: the table's `canAct`, `interrupt` (a computer player's call) and `delay` hooks.
 - `js/net.js`: rooms over the Arcade's Supabase Realtime (no WebRTC: card games send few messages). The host's browser runs the table; guests only render the views it sends and send moves back. Each guest has its own channel with the host, encrypted (ECDH + AES-GCM), so nobody can read another hand off the network. A guest who drops out is played by the computer until they're back; a reload rejoins the same seat.
 - `js/ui.js`: menus, rooms, sound, saves and accounts.
 - `js/view.js`: one table screen for every game: an oval table with avatars (a half-moon for blackjack), the cards in the middle, your fanned hand (tap twice, drag, or the one-tap setting), poker's betting panel, blackjack's chip tray, the Spades bid picker, and the motion (dealing, flips, chips, call-outs for the moments the rules report with `fx()`, reactions, confetti). Names only ever go in with `textContent`; cards are drawn from checked codes, so a host can't inject anything into a guest's page.

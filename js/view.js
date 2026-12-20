@@ -207,7 +207,7 @@ function handOrder(v) {
 function drawHand(v) {
   const box = $('hand'), info = Object.fromEntries(v.hand.map(h => [h.c, h])), old = new Set([...box.children].map(e => e.dataset.c));
   box.replaceChildren();
-  box.classList.toggle('turn', !!v.mine && v.handMode === 'play');
+  box.classList.toggle('turn', !!v.mine && (v.handMode === 'play' || !!v.dim)); // (cards you can't use now show dimmed)
   for (const c of handOrder(v)) {
     const h = info[c], el = cardEl(c, 'button');
     if (app.sel.has(c)) el.classList.add('sel');
