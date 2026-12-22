@@ -74,7 +74,8 @@ function render(v) {
   const teach = v.mine && v.handMode === 'play' && !app.sel.size && !settings.oneTap && !store.get('lime-taught', false) ? ' · Tap a card, then tap it again (or drag it up)' : ''; // once, until the first card played
   $('status').textContent = out ? `You're out in ${ordinal(v.out)} place. Watching to the end.` : (v.status ?? '') + teach;
   $('status').classList.toggle('mine', !!v.mine);
-  $('handNote').textContent = [v.layout === 'bj' || $('felt').classList.contains('compact') ? me.score : '', v.handNote].filter(Boolean).join(' · '); // (your score, when your avatar isn't on the table)
+  const crowded = v.layout !== 'bj' && v.seats.length > 6; // your seat isn't drawn then, so it's said here
+  $('handNote').textContent = [v.layout === 'bj' || crowded || $('felt').classList.contains('compact') ? me.score : '', crowded && me.bet ? `Bet ${me.bet}` : '', crowded && me.dealer ? 'You deal' : '', v.handNote].filter(Boolean).join(' · '); // (your score, when your avatar isn't on the table)
   drawSummary(v);
   layout();
   animate(prev, v, before, fresh);
@@ -354,13 +355,18 @@ function layout() {
   if (!v || !onTable()) return;
   layoutHand(v);
   const felt = $('felt'), FW = felt.clientWidth, FH = felt.clientHeight, center = $('center');
-  const wide = FW > FH * 1.15, compact = FH < 300;
-  felt.className = `${v.layout}${wide ? ' wide' : ''}${compact ? ' compact' : ''}`;
+  const wide = FW > FH * 1.15, compact = FH < 300, crowd = v.seats.length > 6; // (7+: no room round the rim)
+  felt.className = `${v.layout}${wide ? ' wide' : ''}${compact ? ' compact' : ''}${crowd ? ' crowd' : ''}`;
+  if (crowd) for (const el of $('seats').children) el.style.cssText = ''; // (the stylesheet lays them out)
   const kind = v.center[0]?.kind;
   let tw;
   if (v.layout === 'bj') {
-    Object.assign(center.style, { left: '6%', right: '6%', top: '8px', bottom: '10%' });
-    tw = clamp(Math.min(FW / 6.5, FH / 5.2), 32, 66);
+    Object.assign(center.style, crowd ? { left: '3%', right: '3%', top: '4px', bottom: '4px' } : { left: '6%', right: '6%', top: '8px', bottom: '10%' });
+    tw = clamp(Math.min(FW / 6.5, FH / (crowd ? 6 : 5.2)), crowd ? 26 : 32, 66);
+  } else if (crowd) { // the others in rows across the top, in turn order, and the cards under them
+    const top = $('seats').offsetHeight + 6, cW = FW - 12, cH = FH - top - 6;
+    Object.assign(center.style, { left: '6px', right: '6px', top: `${top}px`, bottom: '6px' });
+    tw = clamp(kind === 'board' ? Math.min((cW - (compact ? 110 : 24)) / 5.3, (cH - (compact ? 4 : 30)) / 1.45) : Math.min(FW / 7.2, cH / 3.2), 26, 76);
   } else {
     const els = [...$('seats').children], sw = compact ? 70 : FW < 420 ? 78 : 92;
     let top = 8, left = 8, right = 8, bottom = 8;

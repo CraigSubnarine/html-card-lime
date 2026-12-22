@@ -113,7 +113,7 @@ function conserve(T) {
   if (g === 'holdem' || g === 'draw') { const total = s.chips.reduce((a, b) => a + b, 0) + (s.phase === 'result' || s.over ? 0 : s.contrib.reduce((a, b) => a + b, 0)); if (total !== s.n * PK_START) return `${total} chips`; }
   return null;
 }
-const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], rommie: [2, 4, 6], kalooki: [2, 4, 6], president: [3, 4, 6], holdem: [2, 3, 6], draw: [2, 4, 6], blackjack: [1, 3, 5], well: [2, 3, 4] };
+const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], rommie: [2, 4, 6], kalooki: [2, 4, 6], president: [3, 4, 6, 10], holdem: [2, 3, 6, 10], draw: [2, 4, 6, 8], blackjack: [1, 3, 5, 10], well: [2, 3, 4] };
 for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
   const matches = g === 'holdem' || g === 'draw' ? Math.max(2, Math.round(N / 15)) : g === 'kalooki' ? Math.max(3, Math.round(N / 6)) : N;
   let moves = 0, lost = null, leak = null, err = null, hands = 0, won = Array(n).fill(0);

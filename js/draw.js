@@ -3,7 +3,7 @@
 // and the showdown. Last player with chips wins.
 const DR_STREETS = ['Before the draw', 'The draw', 'After the draw'];
 GAMES.draw = {
-  id: 'draw', name: 'Five-card draw', min: 2, max: 6, bots: true,
+  id: 'draw', name: 'Five-card draw', min: 2, max: 8, bots: true,
   blurb: 'Old-school poker: five cards, swap up to three, bet.',
   lengths: GAMES.holdem.lengths,
   rules: [
@@ -23,7 +23,8 @@ GAMES.draw = {
     if (s.phase === 'swap' && s.turn === i && m.t === 'swap') {
       const cs = [...new Set(m.cs ?? [])];
       if (cs.length > 3 || !hasAll(s.hole[i], cs)) return false;
-      s.hole[i] = sortCards([...without(s.hole[i], cs), ...s.deck.splice(-cs.length || s.deck.length)]);
+      if (cs.length > s.deck.length) { s.deck = shuffle([...s.deck, ...s.discards], s.rnd); s.discards = []; } // (a full table)
+      s.hole[i] = sortCards([...without(s.hole[i], cs), ...s.deck.splice(s.deck.length - cs.length)]);
       s.discards.push(...cs);
       s.swapped[i] = true;
       s.said[i] = cs.length ? `Swapped ${cs.length}` : 'Kept all';

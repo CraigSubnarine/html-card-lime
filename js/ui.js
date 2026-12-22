@@ -9,7 +9,7 @@ const store = {
 };
 const LIVE = ['allfours', 'hearts', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'blackjack', 'well'];
 const SOON = [];
-const BOT_NAMES = ['Tanty', 'Boysie', 'Ravi', 'Shella', 'Uncle B', 'Keisha'];
+const BOT_NAMES = ['Tanty', 'Boysie', 'Ravi', 'Shella', 'Uncle B', 'Keisha', 'Sunil', 'Marlon', 'Auntie Pat', 'Kezia'];
 const BOARD_WHAT = Object.fromEntries(LIVE.map(g => [g, g === 'blackjack' ? 'Best chips after the last hand' : 'Games won']));
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');

@@ -11,7 +11,7 @@ const PR_COUNT = ['', 'a single', 'a pair', 'a triple', 'four of a kind'];
 const prNth = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 
 GAMES.president = {
-  id: 'president', name: 'President', min: 3, max: 6, bots: true,
+  id: 'president', name: 'President', min: 3, max: 10, bots: true,
   blurb: 'Shed your cards first. Be President, not Scum.',
   lengths: { short: '5 hands (or President twice)', standard: '10 hands (or President 3 times)' },
   options: [

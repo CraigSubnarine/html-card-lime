@@ -1,4 +1,4 @@
-// Texas Hold'em, no limit, played as a sit-and-go: 2-6 players start with 1000 chips, blinds go up every few hands,
+// Texas Hold'em, no limit, played as a sit-and-go: 2-10 players start with 1000 chips, blinds go up every few hands,
 // and the last player with chips wins. Two cards each plus five shared cards; the best five of seven wins the pot.
 // One simplification: any raise, even an all-in short of a full raise, lets the others raise again.
 const PK_START = 1000;
@@ -6,7 +6,7 @@ const PK_BLINDS = [[10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200
 const PK_STREETS = ['Pre-flop', 'Flop', 'Turn', 'River'];
 
 GAMES.holdem = {
-  id: 'holdem', name: "Texas Hold'em", min: 2, max: 6, bots: true,
+  id: 'holdem', name: "Texas Hold'em", min: 2, max: 10, bots: true,
   blurb: 'Poker with two cards each and five shared. Last one with chips wins.',
   lengths: { short: 'Blinds go up every 4 hands', standard: 'Blinds go up every 8 hands' },
   rules: [

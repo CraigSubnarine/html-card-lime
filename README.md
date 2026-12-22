@@ -26,7 +26,7 @@ Any static server from this folder, e.g. the `gamedev` preview (http://localhost
 
 - **Score:** games won in each game; Blackjack scores your chips after the last hand.
 - **Leaderboards:** one per game, named by the game's id (games won; `blackjack`: best chips).
-- **Versus:** online rooms (2-6 players, computer players fill empty seats), joined by a 4-letter code or a share link. Friends can take over a computer player's seat mid-game.
+- **Versus:** online rooms (up to 10 players in Hold'em, President and Blackjack, 8 in Five-card draw, 6 in the others; computer players fill empty seats), joined by a 4-letter code or a share link. Friends can take over a computer player's seat mid-game.
 - **Short or full games** for every game, and house rules where a game has them (All Fours).
 - **Teams:** All Fours and Spades are partner games (seats 0 and 2 against 1 and 3).
 

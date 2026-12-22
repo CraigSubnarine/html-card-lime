@@ -1,4 +1,4 @@
-// Blackjack: 1-5 players each against the dealer, from a 6-pack shoe. Everyone starts with 1000 chips; after a set
+// Blackjack: 1-10 players each against the dealer, from a 6-pack shoe. Everyone starts with 1000 chips; after a set
 // number of hands, the most chips wins (and your final chips are your score). Dealer stands on all 17s and peeks for
 // blackjack under an ace or a ten. Blackjack pays 3 to 2; one split per hand (split aces get one card each).
 const BJ_START = 1000, BJ_MIN = 10, BJ_BETS = [10, 25, 50, 100, 250];
@@ -13,7 +13,7 @@ function bjTotal(cs) {
 const bjNatural = h => h.cards.length === 2 && !h.split && bjTotal(h.cards).t === 21;
 
 GAMES.blackjack = {
-  id: 'blackjack', name: 'Blackjack', min: 1, max: 5, bots: false,
+  id: 'blackjack', name: 'Blackjack', min: 1, max: 10, bots: false,
   blurb: 'Beat the dealer to 21. Most chips after the last hand wins.',
   lengths: { short: '10 hands', standard: '20 hands' },
   rules: [
