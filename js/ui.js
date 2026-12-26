@@ -379,7 +379,7 @@ async function showOver(v) {
       t.append(tr);
     }
   }
-  $('overNote').textContent = v.over?.note ?? "You're out of chips.";
+  $('overNote').textContent = v.over?.note ?? (v.over?.score?.[v.me] > 0 ? '' : "You're out of chips."); // (Blackjack has no note)
   // Your result: a win (or your blackjack chips) goes on your record and, signed in, the leaderboard.
   let score = null;
   if (v.game === 'blackjack' && v.over) { const chips = v.over.score[v.me]; save.bj = Math.max(save.bj || 0, chips); score = save.bj; $('overWins').textContent = `You finished with ${chips} chips. Best: ${save.bj}`; }

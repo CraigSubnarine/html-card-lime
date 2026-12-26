@@ -74,7 +74,7 @@ function render(v) {
   const teach = v.mine && v.handMode === 'play' && !app.sel.size && !settings.oneTap && !store.get('lime-taught', false) ? ' · Tap a card, then tap it again (or drag it up)' : ''; // once, until the first card played
   $('status').textContent = out ? `You're out in ${ordinal(v.out)} place. Watching to the end.` : (v.status ?? '') + teach;
   $('status').classList.toggle('mine', !!v.mine);
-  const crowded = v.layout !== 'bj' && v.seats.length > 6; // your seat isn't drawn then, so it's said here
+  const crowded = v.layout !== 'bj' && isCrowd(v); // your seat isn't drawn then, so it's said here
   $('handNote').textContent = [v.layout === 'bj' || crowded || $('felt').classList.contains('compact') ? me.score : '', crowded && me.bet ? `Bet ${me.bet}` : '', crowded && me.dealer ? 'You deal' : '', v.handNote].filter(Boolean).join(' · '); // (your score, when your avatar isn't on the table)
   drawSummary(v);
   layout();
@@ -350,12 +350,14 @@ function drawSummary(v) {
 }
 
 // ---------- Sizes and places ----------
+// 7+ players: no room round the rim. Nor with 5 or 6 where cards are laid down in the middle: they need the width.
+const isCrowd = v => v.seats.length > 6 || (v.seats.length > 4 && v.center.some(i => i.kind === 'melds'));
 function layout() {
   const v = app.view;
   if (!v || !onTable()) return;
   layoutHand(v);
   const felt = $('felt'), FW = felt.clientWidth, FH = felt.clientHeight, center = $('center');
-  const wide = FW > FH * 1.15, compact = FH < 300, crowd = v.seats.length > 6; // (7+: no room round the rim)
+  const wide = FW > FH * 1.15, compact = FH < 300, crowd = isCrowd(v);
   felt.className = `${v.layout}${wide ? ' wide' : ''}${compact ? ' compact' : ''}${crowd ? ' crowd' : ''}`;
   if (crowd) for (const el of $('seats').children) el.style.cssText = ''; // (the stylesheet lays them out)
   const kind = v.center[0]?.kind;
