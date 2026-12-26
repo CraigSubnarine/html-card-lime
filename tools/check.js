@@ -143,5 +143,18 @@ for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
   check(`${g} with ${n}: nothing goes missing`, !lost, lost ?? '');
   check(`${g} with ${n}: no peeking`, !leak, leak ?? '');
 }
+// ---------- Rommie: showing a winning hand ----------
+{
+  const rig = (hand, phase = 'throw', took = null) => { const T = createTable('rommie', [{ name: 'A', kind: 'me' }, { name: 'B', kind: 'me' }], { rnd: seeded(1), length: 'short' }); const s = T.state; s.turn = 0; s.phase = phase; s.took = took; s.hands[0] = hand; return T; };
+  const ways = [['nothing picked', {}], ['the throw picked', { c: 'KD', cs: ['KD'] }], ['the three winners picked', { c: '7S', cs: ['7S', '7H', '7D'] }]];
+  for (const [how, m] of ways) { const T = rig(['7S', '7H', '7D', 'KD']), v = T.view(0); check(`rommie: Show works with ${how}`, GAMES.rommie.valid('show', m.cs ?? [], v) && T.act(0, { t: 'show', ...m }) && T.state.over.places[0] === 0); }
+  let T = rig(['7S', '7H', '7D', 'KD']);
+  check('rommie: a losing pick cannot be shown', !GAMES.rommie.valid('show', ['7S'], T.view(0)) && !T.act(0, { t: 'show', c: '7S', cs: ['7S'] }) && !T.act(0, { t: 'show', c: '7S', cs: ['7S', '7H', 'KD'] }));
+  T = rig(['7S', '7H', '7D'], 'draw');
+  check('rommie: a winning hand can be shown before drawing', T.view(0).buttons.some(b => b.move.t === 'show') && T.act(0, { t: 'show' }) && T.state.over.places[0] === 0);
+  T = rig(['7S', '7H', '2D'], 'draw');
+  check('rommie: a losing hand has no Show before drawing', !T.view(0).buttons.some(b => b.move.t === 'show') && !T.act(0, { t: 'show' }));
+}
+
 console.log(failures ? `${failures} check(s) FAILED` : 'All checks passed');
 process.exit(failures ? 1 : 0);

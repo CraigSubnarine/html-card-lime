@@ -20,7 +20,9 @@ GAMES.rommie = {
     '<b>7 cards:</b> a group is 3 or more. Get all 7 into groups (a 3 and a 4, or a run of 7), then throw your last card and <b>Show</b> to win. (A setting allows two groups and 1 loose card, or showing any time.)',
     '<b>3 cards:</b> a group can be 2 cards. Get a group of 3 and Show to win.',
     'If the stock runs out first, everyone counts their <b>loose cards</b> (the ones not in a group) and the lowest wins: aces 1 (11 if you have no group at all), pictures and tens 10, the rest their number.',
-    'Tap the card to throw, then Throw (or Show). You can drag cards to arrange your hand.',
+    'Tap the card to throw, then Throw. To win, just tap <b>Show</b>: it works with nothing picked, with the card to throw picked, or with your winning cards picked.',
+    'Already holding a winning hand when your turn starts? <b>Show</b> it straight away, without drawing.',
+    'You can drag cards to arrange your hand.',
   ],
   start(names, opts) {
     const three = opts.length === 'short', rnd = opts.rnd ?? rand;
@@ -38,6 +40,12 @@ GAMES.rommie = {
   waiting: s => (s.phase === 'draw' || s.phase === 'throw' ? [s.turn] : []),
   apply(s, i, m) {
     if (s.turn !== i) return false;
+    if (s.phase === 'draw' && m.t === 'show') {
+      if (!roHeld(s, s.hands[i])) return false;
+      fx(s, 'out', 'Rommie!', i, true);
+      roEnd(s, i);
+      return true;
+    }
     if (s.phase === 'draw' && m.t === 'draw') {
       let c;
       if (m.from === 'discard') { if (!s.discard.length) return false; c = s.took = s.discard.pop(); s.said[i] = `Took ${cardName(c)}`; }
@@ -48,6 +56,7 @@ GAMES.rommie = {
     }
     if (s.phase === 'throw' && (m.t === 'discard' || m.t === 'show')) {
       const h = s.hands[i];
+      if (m.t === 'show') m = { t: 'show', c: roShowThrow(s, h, m) }; // (Show: which card goes)
       if (!h.includes(m.c) || (m.c === s.took && h.length > 1)) return false; // (not straight back where it came from)
       const rest = without(h, [m.c]);
       if (m.t === 'show' && !roCanShow(s, rest)) return false;
@@ -65,8 +74,11 @@ GAMES.rommie = {
   },
   advance(s) { s.auto = null; },
   valid(t, cs, v) {
+    // Show takes nothing picked, the card to throw, or the winning cards themselves.
+    if (t === 'show') return v.canShow.length > 0 && (cs.length === 0 || (cs.length === 1 && v.canShow.includes(cs[0]))
+      || (cs.length === v.hand.length - 1 && v.canShow.includes(v.hand.find(h => !cs.includes(h.c))?.c)));
     if (cs.length !== 1 || (cs[0] === v.took && v.hand.length > 1)) return false;
-    return t === 'discard' || (t === 'show' && v.canShow.includes(cs[0]));
+    return t === 'discard';
   },
   view(s, me) {
     const mine = s.turn === me, drawing = mine && s.phase === 'draw', throwing = mine && s.phase === 'throw', top = s.discard[s.discard.length - 1];
@@ -77,8 +89,12 @@ GAMES.rommie = {
       status = 'Draw a card from the stock or the discard pile';
       buttons = [{ label: 'Draw', move: { t: 'draw', from: 'stock' }, primary: true }];
       if (top) buttons.push({ label: `Take ${cardName(top)}`, move: { t: 'draw', from: 'discard' } });
+      if (roHeld(s, s.hands[me])) {
+        status = 'You have it already: Show!';
+        buttons = [{ label: 'Show', move: { t: 'show' }, primary: true }, ...buttons.map(b => ({ ...b, primary: false }))];
+      }
     } else if (throwing) {
-      status = canShow.length ? 'You can show! Pick the card to throw, then Show' : 'Pick a card to throw';
+      status = canShow.length ? 'You can show! Tap Show to win' : 'Pick a card to throw';
       buttons = [{ label: 'Throw', move: { t: 'discard' }, pick: 'valid', primary: !canShow.length }];
       if (canShow.length) buttons.push({ label: 'Show', move: { t: 'show' }, pick: 'valid', primary: true });
     }
@@ -102,6 +118,7 @@ GAMES.rommie = {
   bot(s, i) {
     const h = s.hands[i], top = s.discard[s.discard.length - 1];
     if (s.phase === 'draw') {
+      if (roHeld(s, h)) return { t: 'show' };
       const now = roBest(h, s.min).pts, withTop = top ? roAfterThrow(s, [...h, top], top).pts : Infinity;
       return { t: 'draw', from: withTop < now ? 'discard' : 'stock' };
     }
@@ -144,6 +161,15 @@ function roCanShow(s, cs) {
   if (s.end === 'any' && s.size === 7) return true;
   if (!b.loose.length) return s.size === 7 || b.groups.length === 1; // (with 3 cards: a group of 3, not a pair and a 1)
   return s.size === 7 && s.end === 'loose' && b.loose.length === 1 && b.groups.length >= 2;
+}
+// A winning hand before drawing? (Not where anyone may show anything, any time: that still takes a turn.)
+const roHeld = (s, h) => !(s.end === 'any' && s.size === 7) && roCanShow(s, h);
+// The card Show throws: the one picked; the one left out of the winning cards picked; or, with nothing picked, the best.
+function roShowThrow(s, h, m) {
+  if (m.cs?.length === h.length - 1) return h.find(c => !m.cs.includes(c));
+  if (m.c != null) return m.c;
+  const can = h.filter(c => (c !== s.took || h.length === 1) && roCanShow(s, without(h, [c])));
+  return can.sort((a, b) => roBest(without(h, [a]), s.min).pts - roBest(without(h, [b]), s.min).pts)[0];
 }
 // The best card to throw (never the one just taken from the pile): { c, pts } of what's left.
 function roAfterThrow(s, h, keep) {
