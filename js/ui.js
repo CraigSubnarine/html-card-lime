@@ -479,6 +479,30 @@ function pause() {
   $('summary').hidden = true;
   showScreen('pause');
 }
+// Poker: the hands, best first, with the one you're holding marked.
+const POKER_HANDS = [ // name, what it is, an example, how many of its cards make the hand
+  ['Royal flush', 'Ten to ace, one suit', 'AS KS QS JS TS', 5], ['Straight flush', 'Five in a row, one suit', '9H 8H 7H 6H 5H', 5],
+  ['Four of a kind', 'Four the same', 'QS QH QD QC 4S', 4], ['Full house', 'Three of a kind and a pair', 'JS JH JD 8C 8S', 5],
+  ['Flush', 'Any five of one suit', 'KD TD 7D 6D 2D', 5], ['Straight', 'Five in a row, any suits', '9C 8D 7S 6H 5C', 5],
+  ['Three of a kind', 'Three the same', '7S 7H 7D KC 3S', 3], ['Two pair', 'Two different pairs', 'TS TD 5C 5H AS', 4],
+  ['Pair', 'Two the same', 'AH AC 9D 6S 3C', 2], ['High card', 'None of these', 'AD JC 8S 6H 2D', 1],
+];
+function openHands() {
+  if (!onTable() || !$('ui').hidden) return;
+  if (app.mode === 'solo') app.T?.stop();
+  const have = app.view?.handNote;
+  $('handsNow').textContent = have ? `You have: ${have.toLowerCase()}` : 'Best at the top';
+  $('handsList').replaceChildren(...POKER_HANDS.map(([name, what, cards, n]) => {
+    const li = text('li', name === have ? 'me' : ''), words = text('div', 'w'), row = text('div', 'cs');
+    words.append(text('b', '', name), text('small', '', what));
+    row.append(...cards.split(' ').map((c, k) => cardEl(c, 'span', `small${k < n ? '' : ' off'}`)));
+    row.setAttribute('aria-hidden', 'true');
+    li.append(words, row);
+    return li;
+  }));
+  $('summary').hidden = true;
+  showScreen('hands');
+}
 function resume() {
   showScreen(null);
   if (app.mode === 'solo' && app.T && !app.view?.over) app.T.resume();
@@ -542,10 +566,11 @@ $('sound').addEventListener('change', e => { settings.sound = e.target.checked; 
 $('fast').addEventListener('change', e => { settings.fast = e.target.checked; store.set('lime-fast', settings.fast); if (app.T) app.T.speed = speed(); });
 $('oneTap').addEventListener('change', e => { settings.oneTap = e.target.checked; store.set('lime-onetap', settings.oneTap); });
 
+$('handsBtn').addEventListener('click', openHands);
 $('bannerBtn').addEventListener('click', () => { if ($('bannerBtn').textContent === 'OK') banner(null); else leaveTable(); });
 addEventListener('keydown', e => {
   if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && onTable() && e.target.tagName !== 'INPUT') {
-    if ($('ui').hidden) pause(); else if (!$('pause').hidden) resume();
+    if ($('ui').hidden) pause(); else if (!$('pause').hidden || !$('hands').hidden) resume();
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'solo') pause(); });

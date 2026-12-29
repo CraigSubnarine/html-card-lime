@@ -126,6 +126,8 @@
   #felt.compact .seat .nm { margin: 0; }
   #felt.compact .seat .cnt { height: 20px; min-width: 15px; line-height: 16px; font-size: .62rem; top: -4px; left: -9px; }
   #felt.compact #center { flex-direction: row; gap: 14px; } /* the pot beside the cards */
+  #felt.compact.narrow .unit { display: none; }
+  #felt.compact.narrow:not(.crowd) .seat { flex-wrap: wrap; width: max-content !important; max-width: 140px; } #felt.compact.narrow:not(.crowd) .seat .mini.up { flex-basis: 100%; margin: 0; justify-content: flex-start; } #felt.compact.narrow:not(.crowd) .seat .mini.up .card { --w: 24px; }
   #felt.compact .trick { display: flex; gap: 6px; width: auto; height: auto; }
   #felt.compact .trick .card { position: relative; left: auto; top: auto; margin: 0 !important; }
   /* 7 to 10 players: no room round the rim, so the others sit in rows across the top and you're the hand below. */
@@ -147,11 +149,18 @@
   #felt.crowd .seat .tag { display: block; left: auto; right: 0; bottom: auto; top: -8px; transform: none; font-size: .6rem; padding: 0 5px; }
   #felt.crowd .seat .mini.up { grid-column: 1 / -1; justify-content: flex-start; padding-left: 8px; }
   #felt.crowd .seat .mini.up .card { --w: 20px; }
+  /* The betting panel open on a full table and a small screen: the others are initials and chips, the pot is beside the cards. */
+  #felt.crowd.tight #seats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px 4px; padding: 5px 7px 0; }
+  #felt.crowd.tight .seat .nm, #felt.crowd.tight .seat .sub, #felt.crowd.tight .seat .tag { display: none; }
+  #felt.crowd.tight .seat { grid-template-columns: 22px minmax(0, 1fr); column-gap: 2px; } #felt.crowd.tight .seat .av { grid-row: auto; width: 22px; height: 22px; font-size: .62rem; }
+  #felt.crowd.tight .seat .sc { padding: 0 1px; font-size: .6rem; } #felt.crowd.tight .seat .unit { display: none; }
+  #felt.crowd.tight .seat .bet { line-height: 1; } #felt.crowd.tight .seat .bet i { width: 11px; height: 11px; border-width: 2px; margin-left: -8px; } #felt.crowd.tight .seat .bet i:first-child { margin-left: 0; }
+  #felt.crowd.tight #center { flex-direction: row; gap: 10px; }
   /* Blackjack with a full table: the others' spots shrink to fit, yours stays big. */
   #felt.bj.crowd .spots { gap: 3px 2px; max-height: 100%; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
   #felt.bj.crowd .spot { padding: 1px 2px; gap: 1px; }
   #felt.bj.crowd .spot:not(.mine):not(.dealer) { width: 19%; }
-  #felt.bj.crowd .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .56); }
+  #felt.bj.crowd .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .56); --step: .2; }
   #felt.bj.crowd .spot:not(.mine):not(.dealer) .ring { display: none; }
   #felt.bj.crowd .spot:not(.mine) .lab { font-size: .66rem; max-width: 100%; overflow: hidden; white-space: nowrap; }
   #felt.bj.crowd .spot:not(.mine) .lab small { font-size: .7rem; }
@@ -162,7 +171,8 @@
   #felt.bj.crowd.compact .spots { gap: 0 2px; }
   #felt.bj.crowd.compact .spot:not(.mine):not(.dealer) { width: 7.6%; padding: 0; order: 10; }
   #felt.bj.crowd.compact .spot:not(.mine):not(.dealer) .cs { display: none; }
-  #felt.bj.crowd.compact .spot.dealer, #felt.bj.crowd.compact .spot.mine { flex-basis: auto; flex-direction: row; gap: 6px; order: 1; }
+  #felt.bj.crowd.compact .spot.dealer, #felt.bj.crowd.compact .yours { flex: 0 1 auto; order: 1; }
+  #felt.bj.crowd.compact .spot.dealer, #felt.bj.crowd.compact .spot.mine { flex-direction: row; gap: 6px; }
   #felt.bj.crowd.compact .spot.mine .ring { display: none; }
   #felt.bj.crowd.compact .spot.dealer .card, #felt.bj.crowd.compact .spot.mine .card { --w: 26px; }
   /* Chips: a little stack and an amount. */
@@ -180,12 +190,28 @@
   /* Blackjack: the dealer across the top, everyone's spot below, yours at the front. */
   .spots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 14px; width: 100%; }
   .spot { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 14px; border: 2px solid transparent; }
-  .spot.dealer { order: -1; flex-basis: 100%; } .spot.mine { order: 9; flex-basis: 100%; }
+  .spot.dealer { order: -1; flex-basis: 100%; }
+  .yours { order: 9; flex: 1 1 100%; min-width: 0; display: flex; justify-content: center; align-items: flex-start; gap: 8px; }
+  .spot.mine { flex: none; min-width: 104px; }
   .spot.hl { border-color: var(--gold); background: rgb(255 216 74 / .1); }
   .spot .cs { display: flex; min-height: calc(var(--w, var(--tw)) * 1.42); }
-  .spot .cs .card { margin-left: calc(var(--tw) * -.45); } .spot .cs .card:first-child { margin-left: 0; }
-  .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .74); }
-  .spot.mine .card { --w: calc(var(--tw) * 1.12); }
+  .spot .cs .card { margin-left: calc(var(--tw) * var(--step, .55) * var(--lap, 1) - var(--w)); } .spot .cs .card:first-child { margin-left: 0; }
+  .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .74); --step: .32; } .spot:not(.mine):not(.dealer) .cs { min-height: calc(var(--tw) * 1.05); }
+  .spot.mine .card { --w: calc(var(--tw) * 1.12); --step: .6; }
+  /* Not much height: each hand's name, total and bet go beside its cards (js/view.js fitSpots). */
+  .spots.beside { gap: 4px 10px; }
+  .spots.beside .spot { padding: 2px 6px; }
+  .spots.beside .spot.dealer, .spots.beside .spot.mine { flex-direction: row; justify-content: center; gap: 6px; min-width: 0; }
+  .spots.beside .spot .cs { min-height: 0; }
+  .spots.beside:not(.under) .spot.mine { display: grid; grid-template-columns: auto auto; align-items: center; }
+  .spots.beside:not(.under) .spot.mine .cs { grid-row: span 2; }
+  .spots.beside:not(.under) .spot.mine .lab { align-self: end; } .spots.beside:not(.under) .spot.mine .ring { align-self: start; }
+  .spots.under .spot.mine { flex-direction: column; gap: 1px; }
+  .spots.under .spot.mine .lab { font-size: 0; } .spots.under .spot.mine .lab small { font-size: .82rem; } /* (they're clearly yours) */
+  .spots.beside .spot .ring { min-width: 0; min-height: 0; border: 0; padding: 0; }
+  .spots.line .spot.dealer, .spots.line .yours { order: 0; flex: 0 1 auto; }
+  .spots.line .spot:not(.mine):not(.dealer) { order: 1; padding: 0 2px; } .spots.line .spot:not(.mine):not(.dealer) .ring { display: none; }
+  .spots.line .spot:not(.mine):not(.dealer) .lab { font-size: .7rem; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .spot .lab { font-size: .8rem; font-weight: 800; text-align: center; line-height: 1.15; text-shadow: 0 1px 2px #000; }
   .spot .lab small { display: block; color: var(--gold); font-size: .82rem; }
   .spot .ring { min-width: 54px; min-height: 30px; padding: 2px 8px; border-radius: 16px; border: 2px dashed #ffffff40; display: grid; place-items: center; }
@@ -206,6 +232,7 @@
   #buttons { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 8px 0; min-height: 0; }
   #buttons button { min-width: 84px; padding: 0 12px; flex: 0 1 auto; }
   #buttons button.num { min-width: 48px; padding: 0 6px; }
+  #buttons.even { flex-wrap: nowrap; } #buttons.even > button { flex: 0 1 104px; min-width: 0; padding: 0 4px; }
   #sortBtn { font-size: .85rem; }
   /* Controls: poker's betting panel, blackjack's chip tray, the Spades bid picker. */
   .panel { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
@@ -213,8 +240,7 @@
   #buttons .panel .row > button { min-width: 0; flex: 1 1 0; padding: 0 6px; }
   #buttons .presets button { font-size: .86rem; }
   .slide input { flex: 1; min-width: 0; height: 44px; accent-color: var(--gold); touch-action: none; }
-  #buttons .slide > button { flex: none; width: 48px; font-size: 1.4rem; }
-  .amt { font: 1.4rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .03em; }
+  #buttons .panel .slide > button { flex: none; width: 48px; font-size: 1.4rem; }
   #buttons .pchip { flex: none; width: 56px; min-width: 0; height: 56px; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #fff;
     font: 1rem "Lilita One", sans-serif; background: radial-gradient(circle, var(--c) 50%, #ffffffcc 51% 58%, var(--c) 59%); border: 3px dashed #fff; box-shadow: 0 3px 8px #0009; text-shadow: 0 1px 2px #000; }
   .tray .row:first-child { gap: 12px; }
@@ -226,6 +252,17 @@
   #optRows select { flex: 1 1 180px; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: #0a2616; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
   /* Your hand: a fan along the bottom. */
   #handRow { flex: none; position: relative; }
+  #handsBtn { position: absolute; right: 6px; top: 2px; z-index: 3; width: 46px; min-height: 48px; padding: 0; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: .68rem; line-height: 1.1; color: var(--gold); }
+  #handsBtn svg { width: 24px; height: 24px; }
+  #hands { padding: 14px 10px 0; gap: 6px; } #hands h2, #hands p { margin: 0; }
+  #hands .primary { position: sticky; bottom: 0; flex: none; box-shadow: 0 0 0 8px var(--panel); margin-bottom: 12px; } /* (always in reach) */
+  #hands::after { content: ""; height: 1px; flex: none; margin-top: -6px; }
+  #handsNow { color: var(--gold); font-weight: 800; } #handsNow:empty { display: none; }
+  ol.hands { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
+  ol.hands li { display: flex; align-items: center; gap: 8px; padding: 1px 6px 1px 8px; border-radius: 10px; background: var(--panel2); border: 2px solid transparent; }
+  ol.hands li.me { border-color: var(--gold); }
+  ol.hands .w { flex: 1; min-width: 0; font-size: .94rem; line-height: 1.12; } ol.hands b { display: block; } ol.hands small { display: block; font-size: .72rem; color: var(--muted); }
+  ol.hands .cs { display: flex; gap: 2px; } ol.hands .card { --w: 24px; box-shadow: none; } ol.hands .card.off { opacity: .38; }
   #handNote { text-align: center; font-size: .82rem; color: var(--lime); font-weight: 800; min-height: 0; margin-top: 4px; }
   #hand { position: relative; height: 120px; margin: 0 4px; }
   .card:disabled, .pile:disabled, .meld:disabled { opacity: 1; cursor: default; }
@@ -284,6 +321,20 @@
     #felt { margin: 10px 14px 4px; }
     h1 { font-size: 2.4rem; }
   }
+  /* ...and your cards go beside the buttons, not under them, so the table keeps its height. */
+  @media (max-height: 520px) and (min-width: 560px) {
+    #table { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1.15fr) minmax(0, 1fr); }
+    #bar, #felt { grid-column: 1 / -1; }
+    #handRow { grid-column: 1; grid-row: 3 / span 2; align-self: center; } #status { grid-column: 2; grid-row: 3; } #buttons { grid-column: 2; grid-row: 4; align-content: start; }
+    #table.nohand { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+    #table.nohand #status, #table.nohand #buttons { grid-column: 2; }
+    .panel { gap: 4px; }
+    #buttons .presets button { padding: 0 2px; font-size: .8rem; white-space: nowrap; }
+    #felt.crowd.tight #seats { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+    #hands { width: min(100% - 104px, 760px); } ol.hands { display: grid; grid: repeat(5, auto) / auto-flow minmax(0, 1fr); }
+    #table:has(.raise) #status { display: none; } #table:has(.raise) #buttons { grid-row: 3 / span 2; }
+  }
+  @media (max-height: 520px) and (max-width: 760px) { ol.hands small { display: none; } ol.hands b { white-space: nowrap; font-size: .8rem; } }
   /* The host's Start stays on screen however long the list of players is. */
   #lobby #dealBtn { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 0 -10px 18px #0007; }
   #lobby #dealBtn:disabled { opacity: 1; filter: grayscale(.7) brightness(.8); }
@@ -316,7 +367,7 @@
   <div id="felt"><div id="seats"></div><div id="center"></div></div>
   <p id="status" role="status" aria-live="polite"></p>
   <div id="buttons"></div>
-  <div id="handRow"><div id="handNote"></div><div id="hand"></div></div>
+  <div id="handRow"><div id="handNote"></div><button id="handsBtn" aria-label="Poker hands, best first" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/></svg>Hands</button><div id="hand"></div></div>
 </div>
 <div id="summary" hidden><div class="box"><h2 id="sumTitle"></h2><table class="results" id="sumTable"></table><p class="hint" id="sumNote"></p><button class="primary" id="sumBtn">Next hand</button><p class="hint" id="sumWait" hidden>Waiting for the others...</p></div></div>
 <div id="banner" hidden><p id="bannerText"></p><button id="bannerBtn">Leave</button></div>
@@ -381,6 +432,13 @@
     <button data-action="rules">How to play</button>
     <button data-action="settings">Settings</button>
     <button data-action="quit" id="quitBtn">Leave table</button>
+  </section>
+
+  <section class="screen" id="hands" hidden>
+    <h2>POKER HANDS</h2>
+    <p id="handsNow"></p>
+    <ol class="hands" id="handsList"></ol>
+    <button class="primary" data-action="resume">Back to the game</button>
   </section>
 
   <section class="screen" id="over" hidden>

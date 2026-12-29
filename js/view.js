@@ -99,7 +99,7 @@ function drawSeats(v) {
     if (s.dealer) av.append(text('span', 'badge', 'D'));
     if (s.away || s.bot) av.append(text('span', 'cpu', s.away ? 'AWAY' : 'CPU'));
     el.append(av, text('div', 'nm', r ? s.name : 'You'));
-    if (s.score) el.append(text('div', 'sc', s.score));
+    if (s.score) { const [, n, unit] = /^(.*?)( chips)?$/.exec(s.score), sc = text('div', 'sc', n); if (unit) sc.append(text('span', 'unit', unit)); el.append(sc); }
     if (s.sub) el.append(text('div', 'sub', s.sub));
     if (r && s.cards > 0) { const cnt = text('span', 'cnt', String(s.cards)); cnt.setAttribute('aria-label', `${s.cards} cards`); av.append(cnt); } // (a card back with the count)
     if (r && Array.isArray(s.cards)) { const mini = text('div', 'mini up'); for (const c of s.cards) mini.append(cardEl(c, 'div', 'small')); el.append(mini); } // (shown at a showdown)
@@ -144,11 +144,12 @@ function drawCenter(v) {
       }
       box.append(b, text('div', 'pot', item.pot));
     } else if (item.kind === 'rows') { // blackjack: the dealer's hand and each player's spot
-      const spots = text('div', 'spots');
+      const spots = text('div', 'spots'), mine = text('div', 'yours'); // (your two hands after a split sit side by side)
       for (const r of item.rows) {
         const dealer = r.label === 'Dealer', spot = text('div', `spot${r.hl ? ' hl' : ''}${r.mine ? ' mine' : ''}${dealer ? ' dealer' : ''}`);
         spot.dataset.spot = dealer ? 'dealer' : r.seat;
         const cs = text('div', 'cs');
+        cs.style.setProperty('--lap', Math.min(1, 2.6 / Math.max(1, r.cards.length - 1)).toFixed(2)); // (a long hand overlaps more)
         r.cards.forEach((c, j) => { const el = cardEl(c); key(el, `r:${r.label}:${j}`, c); cs.append(el); });
         const bet = r.mine && !r.cards.length && !r.bet ? app.bjBet : r.bet;
         const lab = text('div', 'lab', dealer ? 'Dealer' : r.mine ? 'You' : r.label);
@@ -157,8 +158,9 @@ function drawCenter(v) {
         if (bet) ring.append(chipStack(bet));
         spot.append(cs, lab);
         if (!dealer) spot.append(ring);
-        spots.append(spot);
+        (r.mine ? mine : spots).append(spot);
       }
+      if (mine.children.length) spots.append(mine);
       box.append(spots);
     } else if (item.kind === 'piles') {
       const p = text('div', 'piles');
@@ -235,6 +237,7 @@ function drawControls(v) {
   const box = $('buttons');
   box.replaceChildren();
   if (v.betting && !v.out) return drawTray(v, box);
+  box.classList.toggle('even', v.layout === 'bj');
   const raise = v.buttons.find(b => b.amount);
   if (app.panel === 'raise' && raise) return drawRaise(box, raise.amount);
   if (v.bidding) return drawBid(v, box);
@@ -277,7 +280,7 @@ function drawRaise(box, a) {
   back.dataset.panel = 'close';
   ok.id = 'raiseGo';
   go.append(back, ok);
-  p.append(presets, slide, text('div', 'amt', ''), go);
+  p.append(presets, slide, go);
   box.append(p);
   raiseShow(verb, a);
 }
@@ -285,7 +288,6 @@ function raiseShow(verb = app.view.buttons.find(b => b.amount)?.amount.raise ? '
   if (!a) return;
   const all = app.raiseTo >= a.max;
   $('raiseRange').value = app.raiseTo;
-  document.querySelector('.raise .amt').textContent = all ? `All in: ${a.max}` : `${verb} ${app.raiseTo}`;
   $('raiseGo').textContent = all ? `All in ${a.max}` : `${verb} ${app.raiseTo}`;
 }
 // Blackjack: tap chips to build the bet (each one slides onto your spot), then Deal.
@@ -351,24 +353,29 @@ function drawSummary(v) {
 
 // ---------- Sizes and places ----------
 // 7+ players: no room round the rim. Nor with 5 or 6 where cards are laid down in the middle: they need the width.
+const isPoker = v => v.game === 'holdem' || v.game === 'draw';
 const isCrowd = v => v.seats.length > 6 || (v.seats.length > 4 && v.center.some(i => i.kind === 'melds'));
 function layout() {
   const v = app.view;
   if (!v || !onTable()) return;
+  $('table').classList.toggle('nohand', v.layout === 'bj');
+  $('handsBtn').hidden = !isPoker(v);
   layoutHand(v);
   const felt = $('felt'), FW = felt.clientWidth, FH = felt.clientHeight, center = $('center');
   const wide = FW > FH * 1.15, compact = FH < 300, crowd = isCrowd(v);
-  felt.className = `${v.layout}${wide ? ' wide' : ''}${compact ? ' compact' : ''}${crowd ? ' crowd' : ''}`;
+  felt.className = `${v.layout}${wide ? ' wide' : ''}${compact ? ' compact' : ''}${FW < 420 ? ' narrow' : ''}${crowd ? ' crowd' : ''}`;
   if (crowd) for (const el of $('seats').children) el.style.cssText = ''; // (the stylesheet lays them out)
   const kind = v.center[0]?.kind;
   let tw;
   if (v.layout === 'bj') {
     Object.assign(center.style, crowd ? { left: '3%', right: '3%', top: '4px', bottom: '4px' } : { left: '6%', right: '6%', top: '8px', bottom: '10%' });
-    tw = clamp(Math.min(FW / 6.5, FH / (crowd ? 6 : 5.2)), crowd ? 26 : 32, 66);
+    tw = fitSpots(Math.floor(clamp(Math.min(FW / (crowd ? 6.5 : 5), FH / (crowd ? 6 : 4)), 26, 72)), wide);
   } else if (crowd) { // the others in rows across the top, in turn order, and the cards under them
-    const top = $('seats').offsetHeight + 6, cW = FW - 12, cH = FH - top - 6;
+    let top = $('seats').offsetHeight + 6;
+    if (kind === 'board' && FH - top < (compact ? 44 : 76)) { felt.classList.add('tight'); top = $('seats').offsetHeight + 4; } // (betting on a small screen: the others shrink to initials and chips)
+    const tight = felt.classList.contains('tight'), cW = FW - 12, cH = FH - top - 6;
     Object.assign(center.style, { left: '6px', right: '6px', top: `${top}px`, bottom: '6px' });
-    tw = clamp(kind === 'board' ? Math.min((cW - (compact ? 110 : 24)) / 5.3, (cH - (compact ? 4 : 30)) / 1.45) : Math.min(FW / 7.2, cH / 3.2), 26, 76);
+    tw = clamp(kind === 'board' ? Math.min((cW - (compact || tight ? 110 : 24)) / 5.3, (cH - (compact || tight ? 4 : 30)) / 1.45) : Math.min(FW / 7.2, cH / 3.2), tight ? 20 : 26, 76);
   } else {
     const els = [...$('seats').children], sw = compact ? 70 : FW < 420 ? 78 : 92;
     let top = 8, left = 8, right = 8, bottom = 8;
@@ -376,7 +383,8 @@ function layout() {
       el.style.width = compact ? 'auto' : `${sw}px`;
       if (!el.offsetHeight) continue; // (yours, hidden on a short table)
       const r = rel(v, +el.dataset.seat), a = (angleOf(v, r) * Math.PI) / 180, sh = el.offsetHeight, w = el.offsetWidth;
-      const x = FW / 2 + (FW / 2 - w / 2 - (compact ? 8 : -4)) * Math.cos(a), y = FH / 2 - (FH / 2 - sh / 2 + (compact ? -4 : 6)) * Math.sin(a);
+      const side = compact && FW < 420 && Math.abs(Math.cos(a)) > 0.6; // (a small screen: right out to the side, and lower, clear of whoever is at the top)
+      const x = FW / 2 + (FW / 2 - w / 2 - (compact ? 8 : -4)) * (side ? Math.sign(Math.cos(a)) : Math.cos(a)), y = FH / 2 - (FH / 2 - sh / 2 + (compact ? -4 : 6)) * Math.sin(a) * (side ? 0.5 : 1);
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
       // The middle of the table: between the players at the sides (unless it's poker's board, which needs the width
@@ -394,15 +402,31 @@ function layout() {
   }
   document.documentElement.style.setProperty('--tw', `${Math.floor(tw)}px`);
 }
+// Blackjack: the biggest cards that keep every hand on the felt. If they'd be small, it tries the
+// labels beside the cards, and on a wide, short table your hands beside the dealer's, and keeps whatever is biggest.
+function fitSpots(max, wide) {
+  const spots = document.querySelector('#center .spots'), center = $('center'), set = tw => document.documentElement.style.setProperty('--tw', `${tw}px`);
+  const fits = () => spots.scrollHeight <= center.clientHeight + 1 && [...spots.querySelectorAll('.yours')].every(e => e.scrollWidth <= e.clientWidth + 1) && [...spots.children].every(e => e.offsetLeft >= -1 && e.offsetLeft + e.offsetWidth <= center.clientWidth + 1);
+  let best = 0, look = '';
+  for (const cls of ['', 'beside under', 'beside', ...(wide ? ['beside under line', 'beside line'] : [])]) {
+    spots.className = `spots ${cls}`;
+    let tw = max;
+    for (; tw > best; tw -= 2) { set(tw); if (fits()) break; }
+    if (tw > best) { best = tw; look = cls; }
+    if (best >= Math.min(max, 40)) break; // big enough
+  }
+  spots.className = `spots ${look}`;
+  return best || 18;
+}
 // The fan: one overlapping row that curves a little (two rows when a long hand would get too tight on a tall screen).
 function layoutHand(v) {
   const box = $('hand'), cards = [...box.children], n = cards.length, W = box.clientWidth, short = innerHeight < 560;
   const cw = Math.round(clamp(Math.min(innerHeight * (short ? 0.15 : 0.115), W / 4.4), 44, 84)), ch = cw * 1.42;
-  const spread = m => Math.min(cw * (m <= 4 ? 0.9 : 0.64), (W - cw - 16 - (m > 4 ? ch * 0.2 : 0)) / Math.max(1, m - 1)); // (room for the tilted ends)
+  const spread = m => Math.min(cw * (m <= 4 ? 0.9 : 0.64), (W - (isPoker(v) ? 96 : 0) - cw - 16 - (m > 4 ? ch * 0.2 : 0)) / Math.max(1, m - 1)); // (room for the tilted ends)
   let rows = 1, per = n, step = spread(n);
   if (n > 1 && step < cw * 0.34 && !short) { rows = 2; per = Math.ceil(n / 2); step = spread(per); }
   const gap = ch * 0.5, maxDip = 9;
-  box.style.height = `${Math.round(18 + ch + (rows - 1) * gap + maxDip + 6)}px`;
+  box.style.height = v.layout === 'bj' ? '0' : `${Math.round(18 + ch + (rows - 1) * gap + maxDip + 6)}px`;
   document.documentElement.style.setProperty('--cw', `${cw}px`);
   cards.forEach((el, k) => {
     const row = k >= per ? 1 : 0, m = row ? n - per : Math.min(n, per), off = (row ? k - per : k) - (m - 1) / 2;
