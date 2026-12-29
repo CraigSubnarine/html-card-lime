@@ -638,6 +638,7 @@ function controlTap(v, b) {
 }
 // Pause acts as soon as the finger lands: a phone sends no click for a second finger, and can drop one after a drag.
 $('pauseBtn').addEventListener('pointerdown', e => { e.preventDefault(); pause(); });
+window.addEventListener('arcade-suggest', () => { if (app.mode === 'solo') pause(); }); // the feedback flag (js/arcade.js)
 $('table').addEventListener('input', e => {
   if (e.target.id !== 'raiseRange') return;
   app.raiseTo = +e.target.value;
