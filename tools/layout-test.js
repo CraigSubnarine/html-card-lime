@@ -1,6 +1,6 @@
 // Checks that nothing at the table collides: every card, label and chip stays on the felt, the buttons stay on the
 // screen and clear of everything. Blackjack is tried with splits and long hands; the other games are played by the
-// computer and looked at as they go. Run: node tools/layout-test.js [blackjack | games]
+// computer and looked at as they go. Run: node tools/layout-test.js [blackjack | games | all] [360x640,320x568]
 const { chromium } = require('playwright');
 const { serve } = require('./server');
 const path = require('path');
@@ -36,6 +36,8 @@ function problems() {
   spots.forEach((a, i) => spots.slice(i + 1).forEach(b => {
     for (const x of a.querySelectorAll('.card, .lab')) for (const y of b.querySelectorAll('.card, .lab')) if (cut(box(x), box(y), 3)) bad.push(`hands overlap: ${name(x)} / ${name(y)}`);
   }));
+  const sp = document.querySelector('.crowd .spots');
+  if (sp) for (const el of document.querySelectorAll('.spot.mine .card, .spot.mine .lab, .spot.dealer .card')) if (box(el).bottom > box(sp).bottom + 2 || box(el).top < box(sp).top - 2) bad.push(`scrolled out of view: ${name(el)}`);
   for (const c of document.querySelectorAll('.spot.mine .card')) if (box(c).width < 20) bad.push(`your cards are tiny: ${Math.round(box(c).width)}px`);
   return [...new Set(bad)].slice(0, 5);
 }
@@ -67,26 +69,27 @@ const TABLES = { // your hands, and what the hand's up to
 };
 async function blackjack(browser, url, size) {
   const page = await open(browser, url, size);
-  for (const n of [1, 3, 5, 10]) {
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 10]) for (const crowdSplit of n > 1 ? [false, true] : [false]) { // (crowdSplit: in a room, everyone has split)
     await start(page, 'blackjack', 1);
     for (const [what, [hands, cur, phase]] of Object.entries(TABLES)) {
-      await page.evaluate(({ n, hands, cur, phase }) => {
+      await page.evaluate(({ n, hands, cur, phase, crowdSplit }) => {
+        app.mode = crowdSplit ? 'host' : 'solo'; app.code = 'ABCD';
         const names = ['You', 'Anansi', 'Mama Glo', 'Papa Bois', 'Tan Tan', 'Saga Boy', 'Bookman', 'Sugar', 'Lagahoo', 'Midnight'].slice(0, n);
         app.seats = names.map((name, i) => ({ name, kind: i ? 'bot' : 'me' }));
         app.T = createTable('blackjack', app.seats, { length: 'short' }, () => {});
         app.T.gid = `t${Math.random()}`;
         app.T.stop();
-        const s = app.T.state, other = i => (i === 1 ? [{ cards: ['8H', '3D', '9C'], bet: 50, split: true }, { cards: ['8C', 'TD'], bet: 50, split: true }] : [{ cards: ['TH', '7D', '2C'].slice(0, 2 + (i % 2)), bet: 25 }]);
+        const s = app.T.state, other = i => (i === 1 || crowdSplit ? [{ cards: ['8H', '3D', '9C'], bet: 50, split: true }, { cards: ['8C', 'TD'], bet: 50, split: true }] : [{ cards: ['TH', '7D', '2C'].slice(0, 2 + (i % 2)), bet: 25 }]);
         Object.assign(s, { phase: phase ?? 'play', turn: phase ? null : 0, cur, dealer: phase ? ['9H', '4C', '6D'] : ['9H', '4C'], hole: !phase, round: 6 });
         s.chips.fill(1150);
         s.bets = names.map(() => 100);
         s.hands = names.map((_, i) => (i ? other(i).map(h => (phase ? { ...h, net: 25, result: 'Win +25' } : h)) : hands));
         render(app.T.view(0));
-      }, { n, hands, cur, phase });
+      }, { n, hands, cur, phase, crowdSplit });
       await page.waitForTimeout(30);
       const bad = await page.evaluate(problems);
-      if (process.env.SHOTS || bad.length || (size[0] <= 360 && n === 1)) await page.screenshot({ path: path.join(out, `layout-bj-${size.join('x')}-${n}-${what.replace(/\W+/g, '-')}.png`) });
-      check(`blackjack ${size.join('x')}, ${n} at the table, ${what}`, !bad.length, bad.join(' | '));
+      if (process.env.SHOTS || bad.length || (size[0] <= 360 && n === 1)) await page.screenshot({ path: path.join(out, `layout-bj-${size.join('x')}-${n}${crowdSplit ? 'all' : ''}-${what.replace(/\W+/g, '-')}.png`) });
+      check(`blackjack ${size.join('x')}, ${n} at the table${crowdSplit ? ', all split' : ''}, ${what}`, !bad.length, bad.join(' | '));
     }
   }
   await page.context().close();
@@ -143,8 +146,8 @@ async function games(browser, url, size) {
   await page.context().close();
 }
 (async () => {
-  const srv = await serve(path.resolve(__dirname, '..')), browser = await chromium.launch(), only = process.argv[2];
-  const jobs = SIZES.flatMap(s => [only !== 'games' && (() => blackjack(browser, srv.url, s)), only !== 'blackjack' && (() => games(browser, srv.url, s)), only !== 'blackjack' && (() => hands(browser, srv.url, s))]).filter(Boolean);
+  const srv = await serve(path.resolve(__dirname, '..')), browser = await chromium.launch(), only = process.argv[2], sizes = process.argv[3] ? SIZES.filter(s => process.argv[3].split(',').includes(s.join('x'))) : SIZES;
+  const jobs = sizes.flatMap(s => [only !== 'games' && (() => blackjack(browser, srv.url, s)), only !== 'blackjack' && (() => games(browser, srv.url, s)), only !== 'blackjack' && (() => hands(browser, srv.url, s))]).filter(Boolean);
   await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) await jobs.shift()().catch(e => check('ran', false, e.message.split('\n')[0])); }));
   console.log(failed ? `${failed} FAILED` : 'all layout checks passed');
   process.exitCode = failed ? 1 : 0;

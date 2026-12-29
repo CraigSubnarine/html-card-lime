@@ -354,7 +354,8 @@ function drawSummary(v) {
 // ---------- Sizes and places ----------
 // 7+ players: no room round the rim. Nor with 5 or 6 where cards are laid down in the middle: they need the width.
 const isPoker = v => v.game === 'holdem' || v.game === 'draw';
-const isCrowd = v => v.seats.length > 6 || (v.seats.length > 4 && v.center.some(i => i.kind === 'melds'));
+// Blackjack goes by hands, not players: a split is two.
+const isCrowd = v => v.layout === 'bj' ? v.seats.length > 6 || v.center[0].rows.filter(r => r.seat != null && !r.mine).length > 4 : v.seats.length > 6 || (v.seats.length > 4 && v.center.some(i => i.kind === 'melds'));
 function layout() {
   const v = app.view;
   if (!v || !onTable()) return;
