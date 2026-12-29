@@ -3,7 +3,7 @@
 // them through the real cards and buttons), checks the layout, the game over screen and the menus, then plays a room
 // with two players as two pages (a host and a guest) and checks the guest can't see the host's hand.
 // Saves screenshots to playtest-output/ and exits 1 on any failure or page error.
-// Run from this game's folder: node tools/playtest.js [--real] [--new]   (--real: the rooms go through Supabase, not
+// Run from this game's folder: node tools/playtest.js [--real] [--new] [phone hearts rummy | desktop | rooms ...]   (--real: the rooms go through Supabase, not
 // ?net=local; --new: only the newest games, phone only)
 const path = require('path');
 const fs = require('fs');
@@ -19,6 +19,8 @@ const check = (name, ok, detail = '') => {
   return ok;
 };
 const REAL = process.argv.includes('--real');
+const ONLY = process.argv.slice(2).filter(a => !a.startsWith('-')); // game ids, 'phone', 'desktop' or 'rooms': just those parts
+const part = p => !ONLY.length || ONLY.includes(p), PARTS = ['phone', 'desktop', 'rooms'], ONLY_GAMES = ONLY.filter(a => !PARTS.includes(a));
 const PHONE = { viewport: { width: 375, height: 760 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 let url;
@@ -79,6 +81,8 @@ async function pickAndAct(P, m) {
       await (P.touch ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
     }
   };
+  // A fresh pick each time: after a tap that missed, trying again would otherwise unselect the cards already picked.
+  await page.evaluate(() => { if (lime.app.sel.size) { lime.app.sel.clear(); lime.render(lime.app.view); } });
   if (m.t === 'play') { await cards([m.c, m.c]); }
   else if (['pass', 'meld', 'down', 'lay', 'give'].includes(m.t)) { if (m.cs) await cards(m.cs); await button(m.t); }
   else if (m.t === 'swap') {
@@ -114,7 +118,7 @@ async function playToEnd(P, cap = 900) {
   while (moves < cap && idle < 600 && errors < 6) {
     if (await P.shown('over')) return moves;
     try { if (await step(P)) { moves++; idle = 0; errors = 0; } else { idle++; await P.page.waitForTimeout(25); } }
-    catch (e) { errors++; console.log('   (retrying:', e.message.split('\n')[0], ')'); await P.page.waitForTimeout(50); }
+    catch (e) { errors++; console.log('   (retrying:', e.message.split('\n')[0], (e.message.match(/waiting for (locator.*)|(<[^\n]*> intercepts[^\n]*|not visible|not stable|outside of the viewport)/g) ?? []).slice(-2).join(' '), ')'); await P.page.waitForTimeout(50); }
   }
   return -1;
 }
@@ -183,6 +187,7 @@ async function soloGames(browser, label, opts) {
   const games = process.argv.includes('--new') ? [['rommie', 3], ['president', 4]]
     : [['allfours', 4], ['hearts', 4], ['spades', 4], ['rummy', 3], ['rommie', 3], ['kalooki', 3], ['president', 4], ['holdem', 4], ['draw', 3], ['blackjack', 1], ['well', 2]];
   for (const [g, count] of games) {
+    if (ONLY_GAMES.length && !ONLY_GAMES.includes(g)) continue;
     await tap('[data-action=play]');
     await tap(`[data-game=${g}]`);
     if (g === 'allfours') {
@@ -369,12 +374,12 @@ async function room(browser, game) {
   try {
     const NEW = process.argv.includes('--new'); // (just the newest games, on the phone, plus an All Fours room)
     if (!REAL) {
-      await soloGames(browser, 'phone', PHONE);
-      if (!NEW) await soloGames(browser, 'desktop', DESKTOP);
+      if (part('phone')) await soloGames(browser, 'phone', PHONE);
+      if (!NEW && part('desktop')) await soloGames(browser, 'desktop', DESKTOP);
     }
-    if (!NEW) await room(browser, 'hearts');
-    if (!NEW) await room(browser, 'blackjack');
-    await room(browser, NEW ? 'president' : 'allfours');
+    if (!NEW && part('rooms')) await room(browser, 'hearts');
+    if (!NEW && part('rooms')) await room(browser, 'blackjack');
+    if (part('rooms')) await room(browser, NEW ? 'president' : 'allfours');
   } catch (e) { check('playtest ran', false, e.stack); }
   await browser.close();
   srv.close();
