@@ -71,7 +71,7 @@ function render(v) {
   drawHand(v);
   drawControls(v);
   const out = v.out && app.mode !== 'solo', me = v.seats[v.me];
-  const teach = v.mine && v.handMode === 'play' && !app.sel.size && !settings.oneTap && !store.get('lime-taught', false) ? ' · Tap a card, then tap it again (or drag it up)' : ''; // once, until the first card played
+  const teach = v.mine && v.handMode === 'play' && !v.bidding && v.hand.some(h => h.ok) && !app.sel.size && !settings.oneTap && !store.get('lime-taught', false) ? ' · Tap a card, then tap it again (or drag it up)' : ''; // once, until the first card played
   $('status').textContent = out ? `You're out in ${ordinal(v.out)} place. Watching to the end.` : (v.status ?? '') + teach;
   $('status').classList.toggle('mine', !!v.mine);
   const crowded = v.layout !== 'bj' && isCrowd(v); // your seat isn't drawn then, so it's said here
@@ -151,8 +151,9 @@ function drawCenter(v) {
         const cs = text('div', 'cs');
         cs.style.setProperty('--lap', Math.min(1, 2.6 / Math.max(1, r.cards.length - 1)).toFixed(2)); // (a long hand overlaps more)
         r.cards.forEach((c, j) => { const el = cardEl(c); key(el, `r:${r.label}:${j}`, c); cs.append(el); });
+        if (!dealer && !r.mine && !r.cards.length) { const av = text('div', 'av', initials(r.label)); av.style.setProperty('--h', hue(r.label)); cs.append(av); } // (a face until the cards come)
         const bet = r.mine && !r.cards.length && !r.bet ? app.bjBet : r.bet;
-        const lab = text('div', 'lab', dealer ? 'Dealer' : r.mine ? 'You' : r.label);
+        const lab = text('div', 'lab', dealer ? (r.cards.length ? 'Dealer' : '') : r.mine ? 'You' : r.label);
         if (r.note != null && r.note !== '') lab.append(text('small', '', String(r.note)));
         const ring = text('div', 'ring');
         if (bet) ring.append(chipStack(bet));
@@ -372,6 +373,8 @@ function layout() {
     Object.assign(center.style, crowd ? { left: '3%', right: '3%', top: '4px', bottom: '4px' } : { left: '6%', right: '6%', top: '8px', bottom: '10%' });
     tw = fitSpots(Math.floor(clamp(Math.min(FW / (crowd ? 6.5 : 5), FH / (crowd ? 6 : 4)), 26, 72)), wide);
   } else if (crowd) { // the others in rows across the top, in turn order, and the cards under them
+    felt.classList.add('roomy'); // big faces with the name under, if that leaves enough table for the cards
+    if (FH - $('seats').offsetHeight < (kind === 'board' ? 130 : Math.max(210, FH * 0.5))) felt.classList.remove('roomy');
     let top = $('seats').offsetHeight + 6;
     if (kind === 'board' && FH - top < (compact ? 44 : 76)) { felt.classList.add('tight'); top = $('seats').offsetHeight + 4; } // (betting on a small screen: the others shrink to initials and chips)
     const tight = felt.classList.contains('tight'), cW = FW - 12, cH = FH - top - 6;

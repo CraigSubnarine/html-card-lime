@@ -38,4 +38,5 @@ Step 1 live 2026-12-19 (Hearts, Rummy, Hold'em, Blackjack). Steps 2 and 3 live 2
 
 - A card game's screen can be one generic table: if every game's rules produce the same view format (seats, middle, hand, buttons), new games cost rules only, and online guests need no rules code at all.
 - Turn-based games don't need WebRTC: a move is one message. Encrypt per guest, since Realtime broadcasts can be read by anyone who knows the channel name.
+- A crowded table has three looks: `roomy` (big faces, when there's height), the plain small rows, and `tight` (initials and chips). `layout()` picks the biggest that leaves room for the cards.
 - A short table (a phone held sideways) needs compact seat boxes, and a row layout for the middle, or the cards spill over the players.

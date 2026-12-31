@@ -80,8 +80,8 @@ GAMES.spades = {
     return {
       layout: 'ring',
       seats: [0, 1, 2, 3].map(i => ({
-        team: i % 2, score: `${s.scores[i % 2]} pts`, cards: s.hands[i].length, dealer: i === s.dealer,
-        sub: s.bids[i] != null ? `${s.blind[i] ? 'Blind Nil' : `Bid ${spBidText(s.bids[i])}`} · took ${s.took[i]}` : '', tag: i % 2 === us && i !== me ? 'Partner' : '',
+        team: i % 2, cards: s.hands[i].length, dealer: i === s.dealer,
+        sub: s.bids[i] == null ? '' : s.phase !== 'bid' && s.bids[i] ? `Took ${s.took[i]} of ${s.bids[i]}` : `${s.blind[i] ? 'Blind Nil' : `Bid ${spBidText(s.bids[i])}`}${s.took[i] ? ` · took ${s.took[i]}` : ''}`, tag: i % 2 === us && i !== me ? 'Partner' : '',
       })),
       hand: s.looked[me] ? s.hands[me].map(c => ({ c, ok: legal.includes(c) })) : s.hands[me].map((_, k) => ({ c: `?${k}`, ok: false })), // (face down until you look)
       handMode: 'play',

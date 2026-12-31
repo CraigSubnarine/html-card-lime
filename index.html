@@ -99,9 +99,11 @@
   #felt.bj.wide { border-radius: 16px 16px 50% 50% / 16px 16px 56% 56%; }
   #seats { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .seat { position: absolute; width: 84px; transform: translate(-50%, -50%); text-align: center; line-height: 1.12; }
+  .spot .av { width: calc(var(--tw) * .8); height: calc(var(--tw) * .8); font-size: calc(var(--tw) * .32) !important; }
   .seat .av { position: relative; width: 46px; height: 46px; margin: 0 auto 2px; border-radius: 50%; display: grid; place-items: center;
     font: 1.05rem "Lilita One", sans-serif; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px #0008;
     background: radial-gradient(circle at 35% 30%, hsl(var(--h) 55% 56%), hsl(var(--h) 50% 30%)); border: 3px solid #f4efe0; box-shadow: 0 3px 8px #0009; }
+  .spot .av { display: grid; place-items: center; border-radius: 50%; font-family: "Lilita One", sans-serif; color: #fff; background: radial-gradient(circle at 35% 30%, hsl(var(--h) 55% 56%), hsl(var(--h) 50% 30%)); border: 2px solid #f4efe0; }
   .seat.team0 .av { border-color: var(--lime); } .seat.team1 .av { border-color: #ffa94d; }
   .seat.turn .av { animation: turn 1.1s ease-in-out infinite; }
   @keyframes turn { 0%, 100% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px 3px rgb(255 216 74 / .65); } 50% { box-shadow: 0 0 0 5px var(--gold), 0 0 26px 9px rgb(255 216 74 / .4); } }
@@ -138,18 +140,24 @@
   #felt.crowd .seat.me { display: none; }
   #felt.crowd .seat { position: relative; transform: none; width: auto; min-width: 0; display: grid; grid-template-columns: 26px minmax(0, 1fr); align-content: start; align-items: center; column-gap: 4px; text-align: left; }
   #felt.crowd .seat .av { grid-row: span 2; width: 26px; height: 26px; margin: 0; font-size: .72rem; border-width: 2px; }
-  #felt.crowd .seat .nm { margin: 0; font-size: .72rem; }
-  #felt.crowd .seat .sc { justify-self: start; font-size: .64rem; padding: 0 4px; }
+  #felt.crowd .seat .nm { margin: 0; font-size: .78rem; }
+  #felt.crowd .seat .sc { justify-self: start; font-size: .72rem; padding: 0 4px; }
   #felt.crowd .seat .sub, #felt.crowd .seat .bet { grid-column: 1 / -1; }
-  #felt.crowd .seat .sub { display: block; font-size: .62rem; }
-  #felt.crowd .seat .bet { position: static; transform: none; font-size: .68rem; }
+  #felt.crowd .seat .sub { display: block; font-size: .7rem; }
+  #felt.crowd .unit { display: none; } /* (everyone's number is chips) */
+  #felt.crowd .seat .bet { position: static; transform: none; font-size: .76rem; }
   #felt.crowd .seat .cpu { display: none; }
   #felt.crowd .seat .cnt { top: -5px; left: -6px; min-width: 14px; height: 18px; line-height: 14px; font-size: .6rem; }
   #felt.crowd .seat .badge { width: 15px; height: 15px; font-size: 9px; line-height: 12px; top: -5px; right: -7px; }
-  #felt.crowd .seat .tag { display: block; left: auto; right: 0; bottom: auto; top: -8px; transform: none; font-size: .6rem; padding: 0 5px; }
+  #felt.crowd .seat .tag { display: block; left: auto; right: 0; bottom: auto; top: -8px; transform: none; font-size: .68rem; padding: 0 5px; }
   #felt.crowd .seat .mini.up { grid-column: 1 / -1; justify-content: flex-start; padding-left: 8px; }
   #felt.crowd .seat .mini.up .card { --w: 20px; }
   /* The betting panel open on a full table and a small screen: the others are initials and chips, the pot is beside the cards. */
+  /* A big table with height to spare: faces you can see across the room, what each player just did across their chest. */
+  #felt.crowd.roomy #seats { gap: 10px 4px; padding-top: 12px; } #felt.crowd.roomy .seat:not(.me) { display: block; text-align: center; }
+  #felt.crowd.roomy .seat .av { width: 44px; height: 44px; margin: 0 auto 3px; font-size: 1.05rem; border-width: 3px; } #felt.crowd.roomy .seat .nm { font-size: .84rem; } #felt.crowd.roomy .seat .sc { font-size: .8rem; padding: 0 7px; }
+  #felt.crowd.roomy .seat .cnt { top: -6px; left: -13px; min-width: 19px; height: 26px; font-size: .74rem; line-height: 22px; } #felt.crowd.roomy .seat .badge { width: 20px; height: 20px; font-size: 12px; line-height: 17px; top: -6px; right: -9px; }
+  #felt.crowd.roomy .seat .tag { right: auto; left: 50%; top: 27px; transform: translateX(-50%); font-size: .74rem; padding: 0 7px; } #felt.crowd.roomy .seat .mini.up { justify-content: center; padding: 0; }
   #felt.crowd.tight #seats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px 4px; padding: 5px 7px 0; }
   #felt.crowd.tight .seat .nm, #felt.crowd.tight .seat .sub, #felt.crowd.tight .seat .tag { display: none; }
   #felt.crowd.tight .seat { grid-template-columns: 22px minmax(0, 1fr); column-gap: 2px; } #felt.crowd.tight .seat .av { grid-row: auto; width: 22px; height: 22px; font-size: .62rem; }
@@ -157,14 +165,14 @@
   #felt.crowd.tight .seat .bet { line-height: 1; } #felt.crowd.tight .seat .bet i { width: 11px; height: 11px; border-width: 2px; margin-left: -8px; } #felt.crowd.tight .seat .bet i:first-child { margin-left: 0; }
   #felt.crowd.tight #center { flex-direction: row; gap: 10px; }
   /* Blackjack with a full table: the others' spots shrink to fit, yours stays big. */
-  #felt.bj.crowd .spots { gap: 3px 2px; max-height: 100%; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+  #felt.bj.crowd .spots { gap: 3px 2px; align-content: space-evenly; height: 100%; max-height: 100%; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
   #felt.bj.crowd .spot { padding: 1px 2px; gap: 1px; }
   #felt.bj.crowd .spot:not(.mine):not(.dealer) { width: 19%; }
-  #felt.bj.crowd .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .56); --step: .2; }
+  #felt.bj.crowd .spot:not(.mine):not(.dealer) .card { --w: calc(var(--tw) * .66); --step: .2; }
   #felt.bj.crowd .spot:not(.mine):not(.dealer) .ring { display: none; }
-  #felt.bj.crowd .spot:not(.mine) .lab { font-size: .66rem; max-width: 100%; overflow: hidden; white-space: nowrap; }
+  #felt.bj.crowd .spot:not(.mine) .lab { font-size: .76rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #felt.bj.crowd .spot:not(.mine) .lab small { font-size: .7rem; }
-  #felt.bj.crowd .spot:not(.mine):not(.dealer) .lab small { font-size: .62rem; letter-spacing: -.02em; white-space: normal; } /* (all of "Win +100") */
+  #felt.bj.crowd .spot:not(.mine):not(.dealer) .lab small { font-size: .7rem; letter-spacing: -.02em; white-space: normal; } /* (all of "Win +100") */
   #felt.bj.crowd .spot:not(.mine):not(.dealer) { padding: 1px 0; }
   #felt.bj.crowd .spot.mine { flex-direction: row; justify-content: center; gap: 8px; }
   #felt.bj.crowd .spot.mine .card { --w: calc(var(--tw) * .9); }

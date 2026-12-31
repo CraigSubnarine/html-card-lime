@@ -100,7 +100,7 @@ GAMES.allfours = {
     return {
       layout: 'ring',
       seats: [0, 1, 2, 3].map(i => ({
-        team: i % 2, score: `${s.scores[i % 2]} pts`, cards: s.hands[i].length, dealer: i === s.dealer,
+        team: i % 2, cards: s.hands[i].length, dealer: i === s.dealer,
         tag: s.said[i] ?? '', sub: i % 2 === us ? (i === me ? '' : 'Partner') : '',
       })),
       hand: s.hands[me].map(c => ({ c, ok: legal.includes(c) })),

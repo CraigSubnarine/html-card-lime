@@ -135,7 +135,7 @@ GAMES.kalooki = {
     } else if (klCanCall(s, me)) buttons = [{ label: `Call ${cardName(top)} (${s.calls[me]} left)`, move: { t: 'call' } }];
     return {
       layout: 'arc',
-      seats: s.names.map((_, i) => ({ score: `${s.scores[i]} pts`, cards: s.hands[i].length, tag: s.said[i] ?? '', sub: [s.down[i] ? 'Down' : '', `${s.calls[i]} calls`].filter(Boolean).join(' · ') })),
+      seats: s.names.map((_, i) => ({ score: `${s.scores[i]} pts`, cards: s.hands[i].length, tag: s.said[i] ?? '', sub: [s.down[i] ? 'Down' : '', i === me ? `${s.calls[i]} calls` : ''].filter(Boolean).join(' · ') })),
       hand: s.hands[me].map(c => ({ c, ok: melding, got: mine && (c === s.took || c === s.drew) })),
       handMode: 'pick',
       sortable: true,
