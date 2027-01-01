@@ -5,12 +5,14 @@ Live at https://craigsubnarine.github.io/html-card-lime/ (on the Arcade).
 
 **Games:** All Fours (Trinidad rules), Hearts, Spades, Rummy, Rommie (Craig's rules), Kalooki (Trinidad rules), President, Texas Hold'em, Five-card draw, Blackjack, Suck the Well. Plan and design calls: `../card-lime-plan.md`.
 
+**Your own pack:** Texas Hold'em and Five-card draw can be played with real cards on the table and the phones as the chips (`js/realcards.js`). Rooms only. The dealer's phone says what to deal and marks who won; blinds, turns, side pots, splits, buy-ins and the final up/down are done for you. Nothing from these games goes on the leaderboards.
+
 ## How to run
 
 Any static server from this folder, e.g. the `gamedev` preview (http://localhost:8765/html-card-lime/) or the `arcade` preview (http://localhost:8766/html-card-lime/). Online rooms need `https` or `localhost` (they use WebCrypto).
 
-- `node tools/check.js [games]`: rules check in Node. Computer players play whole games of every game; checks that no card or chip goes missing, that no view shows another player's hidden cards, plus poker hand ranks, side pots and rummy melds.
-- `node tools/playtest.js`: Playwright, phone (upright and sideways) and desktop. Plays a whole game of each game through real taps (and checks the special moves, like Kalooki's lay down, really work through the buttons), checks layout and menus, then 2-player rooms (Hearts, Blackjack, All Fours; host and guest pages, `?net=local`). `--real`: the rooms over the real Supabase server. `--new`: just the newest games. Needs `NODE_PATH` set as in `GameDev/CLAUDE.md`. About 8 minutes.
+- `node tools/check.js [matches] [games...]`: rules check (slow for all of them: run a few games each, side by side) in Node. Computer players play whole games of every game; checks that no card or chip goes missing, that no view shows another player's hidden cards, plus poker hand ranks, side pots and rummy melds.
+- `node tools/playtest.js`: Playwright, phone (upright and sideways) and desktop. Plays a whole game of each game through real taps (and checks the special moves, like Kalooki's lay down, really work through the buttons), checks layout and menus, then 2-player rooms (Hearts, Blackjack, All Fours; host and guest pages, `?net=local`). `--real`: the rooms over the real Supabase server. `--new`: just the newest games. `real`: three phones playing with a real pack. Needs `NODE_PATH` set as in `GameDev/CLAUDE.md`. About 8 minutes.
 
 ## How it's built
 

@@ -142,7 +142,8 @@ function drawCenter(v) {
         key(el, `b:${n}`, c);
         b.append(el);
       }
-      box.append(b, text('div', 'pot', item.pot));
+      if (item.note != null) box.append(text('div', 'dealnote', item.note)); else box.append(b); // (real cards: words, no places for cards)
+      box.append(text('div', 'pot', item.pot));
     } else if (item.kind === 'rows') { // blackjack: the dealer's hand and each player's spot
       const spots = text('div', 'spots'), mine = text('div', 'yours'); // (your two hands after a split sit side by side)
       for (const r of item.rows) {
@@ -237,6 +238,7 @@ function markMelds(v) {
 function drawControls(v) {
   const box = $('buttons');
   box.replaceChildren();
+  box.classList.toggle('many', v.buttons.length > 5); // (real cards: who won, out of a full table)
   if (v.betting && !v.out) return drawTray(v, box);
   box.classList.toggle('even', v.layout === 'bj');
   const raise = v.buttons.find(b => b.amount);
@@ -354,7 +356,7 @@ function drawSummary(v) {
 
 // ---------- Sizes and places ----------
 // 7+ players: no room round the rim. Nor with 5 or 6 where cards are laid down in the middle: they need the width.
-const isPoker = v => v.game === 'holdem' || v.game === 'draw';
+const isPoker = v => ['holdem', 'draw'].includes(GAMES[v.game].base ?? v.game);
 // Blackjack goes by hands, not players: a split is two.
 const isCrowd = v => v.layout === 'bj' ? v.seats.length > 6 || v.center[0].rows.filter(r => r.seat != null && !r.mine).length > 4 : v.seats.length > 6 || (v.seats.length > 4 && v.center.some(i => i.kind === 'melds'));
 function layout() {

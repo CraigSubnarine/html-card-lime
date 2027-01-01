@@ -119,10 +119,10 @@ function pkNewHand(s) {
   s.deals = (s.deals ?? 0) + 1;
   s.blinds = PK_BLINDS[Math.min(PK_BLINDS.length - 1, Math.floor((s.hand - 1) / s.perLevel))];
   s.button = pkNextSeat(s, s.button, j => s.chips[j] > 0);
-  const deck = shuffle(newDeck(), s.rnd);
+  const deck = s.real ? [] : shuffle(newDeck(), s.rnd); // (real cards: js/realcards.js)
   s.deck = deck;
   s.in = s.names.map((_, i) => s.chips[i] > 0);
-  s.hole = s.names.map((_, i) => (!s.in[i] ? null : s.draw ? sortCards(deck.splice(-5)) : [deck.pop(), deck.pop()]));
+  s.hole = s.names.map((_, i) => (!s.in[i] ? null : s.real ? [] : s.draw ? sortCards(deck.splice(-5)) : [deck.pop(), deck.pop()]));
   s.board = [];
   s.discards = []; // (five-card draw's thrown cards)
   s.folded = s.names.map(() => false);
@@ -143,6 +143,7 @@ function pkNewHand(s) {
   s.minRaise = s.blinds[1];
   s.phase = 'bet';
   s.turn = bb;
+  if (s.real) { s.bb = bb; s.ending = false; return rlAsk(s, s.draw ? 'five' : 'hole'); }
   pkNext(s, bb);
 }
 // After a move by seat i: the next player who still has to act, or the end of the betting round.
@@ -152,6 +153,7 @@ function pkNext(s, i) {
   const next = pkNextSeat(s, i, j => s.in[j] && !s.folded[j] && s.chips[j] > 0 && (!s.acted[j] || s.bet[j] < s.max));
   if (next >= 0) { s.turn = next; return; }
   s.turn = null;
+  if (s.real) return rlRoundOver(s);
   if (s.draw) return s.street === 0 ? drStartSwap(s) : pkAward(s, live); // (five-card draw: the swap, then the showdown)
   if (s.street === 3) return pkAward(s, live);
   s.phase = 'street';
@@ -165,7 +167,7 @@ function pkDealStreet(s) {
   s.acted.fill(false);
   s.said = s.said.map((x, i) => (s.folded[i] || (s.in[i] && !s.chips[i]) ? x : null));
   s.street++;
-  s.board.push(...s.deck.splice(-(s.street === 1 ? 3 : 1)));
+  if (!s.real) s.board.push(...s.deck.splice(-(s.street === 1 ? 3 : 1)));
   const canAct = pkLive(s).filter(i => s.chips[i] > 0);
   if (canAct.length <= 1) { // everyone else is all in: deal the rest out
     if (s.street === 3) return pkAward(s, pkLive(s));
@@ -175,6 +177,25 @@ function pkDealStreet(s) {
   }
   s.phase = 'bet';
   s.turn = pkNextSeat(s, s.button, j => canAct.includes(j));
+}
+// The main pot and side pots: [{ amount, who: the live players who can win it }].
+function pkPots(s, live) {
+  const pots = [];
+  let prev = 0, carry = 0;
+  for (const L of [...new Set(s.contrib.filter(x => x > 0))].sort((a, b) => a - b)) {
+    const members = s.names.map((_, i) => i).filter(i => s.contrib[i] >= L), who = members.filter(i => live.includes(i)), amount = (L - prev) * members.length + carry;
+    prev = L;
+    carry = who.length ? 0 : amount;
+    if (!who.length) continue;
+    if (pots.at(-1)?.who.length === who.length) pots.at(-1).amount += amount; else pots.push({ amount, who }); // (the same players: one pot)
+  }
+  if (carry && pots.length) pots.at(-1).amount += carry; // (someone bet more than any live player has, then folded)
+  return pots;
+}
+// Shares a pot between its winners; odd chips go to the first ones after the dealer.
+function pkSplit(s, won, amount, winners) {
+  const from = i => (i - s.button - 1 + s.n) % s.n;
+  [...winners].sort((a, b) => from(a) - from(b)).forEach((w, k) => { won[w] += Math.floor(amount / winners.length) + (k < amount % winners.length ? 1 : 0); });
 }
 // Pays out every pot (main pot and side pots) to the best hands among the players who put chips in it.
 function pkAward(s, live) {
@@ -188,18 +209,9 @@ function pkAward(s, live) {
     lines.push(`${s.names[live[0]]} wins ${won[live[0]]}`);
   } else {
     for (const i of live) best[i] = bestHand([...s.hole[i], ...s.board]);
-    const levels = [...new Set(s.contrib.filter(x => x > 0))].sort((a, b) => a - b);
-    let prev = 0, carry = 0;
-    for (const L of levels) {
-      const members = s.names.map((_, i) => i).filter(i => s.contrib[i] >= L);
-      const amount = (L - prev) * members.length + carry;
-      prev = L;
-      const eligible = members.filter(i => live.includes(i));
-      if (!eligible.length) { carry = amount; continue; }
-      carry = 0;
-      const top = Math.max(...eligible.map(i => best[i].score));
-      const winners = eligible.filter(i => best[i].score === top).sort((a, b) => ((a - s.button + s.n) % s.n) - ((b - s.button + s.n) % s.n));
-      winners.forEach((w, k) => { won[w] += Math.floor(amount / winners.length) + (k < amount % winners.length ? 1 : 0); });
+    for (const { amount, who } of pkPots(s, live)) {
+      const top = Math.max(...who.map(i => best[i].score));
+      pkSplit(s, won, amount, who.filter(i => best[i].score === top));
     }
     for (const i of live) if (won[i]) lines.push(`${s.names[i]} wins ${won[i]} with ${best[i].name.toLowerCase()}`);
     for (const i of live) if (won[i]) fx(s, 'win', `${best[i].name}!`, i, won[i] >= s.blinds[1] * 10);

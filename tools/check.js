@@ -1,12 +1,12 @@
 // Quick rules check for Card Lime, no browser: loads the game's plain scripts in Node (in page order, so they share
 // globals as in the browser), then has computer players play whole games of each card game and checks that no card
 // or chip goes missing, that nobody's view shows another player's hidden cards, and a few rules by hand.
-// Run from the game folder: node tools/check.js [matches per game]
+// Run from the game folder: node tools/check.js [matches per game] [games...]   (name games to play only those, e.g. side by side)
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'realcards', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -114,7 +114,8 @@ function conserve(T) {
   return null;
 }
 const sizes = { hearts: [4], allfours: [4], spades: [4], rummy: [2, 3, 4, 6], rommie: [2, 4, 6], kalooki: [2, 4, 6], president: [3, 4, 6, 10], holdem: [2, 3, 6, 10], draw: [2, 4, 6, 8], blackjack: [1, 3, 5, 10], well: [2, 3, 4] };
-for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
+const ONLY = process.argv.slice(3);
+for (const [g, counts] of Object.entries(sizes).filter(([g]) => !ONLY.length || ONLY.includes(g))) for (const n of counts) {
   const matches = g === 'holdem' || g === 'draw' ? Math.max(2, Math.round(N / 15)) : g === 'kalooki' ? Math.max(3, Math.round(N / 6)) : N;
   let moves = 0, lost = null, leak = null, err = null, hands = 0, won = Array(n).fill(0);
   const t0 = Date.now();
@@ -154,6 +155,49 @@ for (const [g, counts] of Object.entries(sizes)) for (const n of counts) {
   check('rommie: a winning hand can be shown before drawing', T.view(0).buttons.some(b => b.move.t === 'show') && T.act(0, { t: 'show' }) && T.state.over.places[0] === 0);
   T = rig(['7S', '7H', '2D'], 'draw');
   check('rommie: a losing hand has no Show before drawing', !T.view(0).buttons.some(b => b.move.t === 'show') && !T.act(0, { t: 'show' }));
+}
+
+// ---------- Real cards: the phones keep the chips ----------
+check('holdem: chips bet by someone who then folds stay in the pot', pkPots({ contrib: [300, 100, 120], names: ['A', 'B', 'C'] }, [1, 2]).reduce((a, p) => a + p.amount, 0) === 520);
+for (const g of ['holdem-real', 'draw-real'].filter(g => !ONLY.length || ONLY.includes(g))) {
+  const tally = s => s.chips.reduce((a, b) => a + b, 0) + s.left.reduce((a, b) => a + b, 0) + (['result', 'done'].includes(s.phase) ? 0 : s.contrib.reduce((a, b) => a + b, 0)), paid = s => s.paidIn.reduce((a, b) => a + b, 0);
+  const seen = new Set();
+  let bad = null, ended = 0, buys = 0, fixes = 0;
+  for (let m = 0; m < 150 && !bad; m++) {
+    const rnd = seeded(m + 1), n = 2 + (m % 9), T = createTable(g, Array.from({ length: Math.min(n, GAMES[g].max) }, (_, i) => ({ name: `P${i}`, kind: i ? 'guest' : 'me' })), { rnd, length: 'short', rebuy: m % 3 > 0, fixed: m % 2 > 0, chips: '500' });
+    T.stop();
+    const s = T.state, pick = a => a[Math.floor(rnd() * a.length)];
+    for (let k = 0; k < 1500 && !s.over && !bad; k++) {
+      const i = T.G.waiting(s)[0], v = T.view(i), buyer = s.names.findIndex((_, j) => rlCanBuy(s, j));
+      seen.add(s.phase === 'deal' ? s.step : s.phase);
+      if (buyer >= 0 && rnd() < 0.3) { T.act(buyer, { t: 'buy' }); buys++; continue; }
+      if (k === 200 && m % 5 === 0 && T.seats[1]) { T.seats[1].kind = 'bot'; T.view(0); continue; } // one leaves
+      if (k === 400 && m % 5 === 0 && T.seats[1]) { T.seats[1].kind = 'guest'; T.view(0); continue; } // and comes back
+      if (T.isBot(i)) { if (!T.act(i, T.G.bot(s, i))) bad = `bot refused in ${s.phase}`; continue; }
+      let b = pick(v.buttons.filter(b => !['end', 'buy'].includes(b.move.t) || k > 900));
+      if (!b) { bad = `no button in ${s.phase}`; break; }
+      if (b.move.t === 'fix') fixes++;
+      const move = b.amount ? { t: 'raise', to: rnd() < 0.3 ? b.amount.max : b.amount.min } : b.move;
+      if (!T.act(i, move)) bad = `refused ${JSON.stringify(move)} in ${s.phase}`;
+      if (tally(s) !== paid(s)) bad = `${tally(s)} chips of ${paid(s)} in ${s.phase} after ${JSON.stringify(move)}`;
+      if (s.chips.some(c => c < 0)) bad = 'chips below zero';
+    }
+    if (s.over) { ended++; if (new Set(s.over.places).size !== s.n) bad = 'places'; }
+  }
+  check(`${g}: chips add up through betting, splits, fixes, buy-ins and leavers`, !bad && ended > 30 && buys > 5 && fixes > 20, bad ?? `${ended} ended, ${buys} buy-ins, ${fixes} fixes`);
+  const want = g === 'draw-real' ? ['five', 'swap', 'bet', 'who', 'result'] : ['hole', 'flop', 'turn', 'river', 'rest', 'bet', 'who', 'result'];
+  check(`${g}: every step comes up`, want.every(x => seen.has(x)), [...seen].join(' '));
+  // Side pots by hand, a split, and a sleeping phone.
+  const T = createTable(g, ['A', 'B', 'C'].map((name, i) => ({ name, kind: i ? 'guest' : 'me' })), { rnd: seeded(1) }), s = T.state;
+  T.stop();
+  Object.assign(s, { chips: [0, 0, 500], contrib: [100, 300, 300], folded: [false, false, false], in: [true, true, true], button: 1 });
+  rlShow(s);
+  check(`${g}: the main pot, then the side pot`, s.pots.map(p => `${p.amount}:${p.who}`).join(' ') === '300:0,1,2 400:1,2' && !T.act(2, { t: 'pick', i: 0 }));
+  T.seats[1].away = true;
+  check(`${g}: the host can tap for a sleeping phone, and only the host`, !T.isBot(1) && !T.act(2, { t: 'for', seat: 1, m: { t: 'pick', i: 0 } }) && T.view(0).buttons.some(b => b.move.t === 'for') && T.act(0, { t: 'for', seat: 1, m: { t: 'pick', i: 0 } }) && T.act(0, { t: 'for', seat: 1, m: { t: 'pay' } }));
+  T.seats[1].away = false;
+  T.act(1, { t: 'pick', i: 1 }); T.act(1, { t: 'pick', i: 2 }); T.act(1, { t: 'pay' });
+  check(`${g}: a split side pot pays out`, s.chips.join() === '300,200,700', s.chips.join());
 }
 
 console.log(failures ? `${failures} check(s) FAILED` : 'All checks passed');

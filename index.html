@@ -196,6 +196,8 @@
   .trick .card { position: absolute; left: 50%; top: 50%; }
   .board { display: flex; gap: 5px; justify-content: center; min-height: calc(var(--tw) * 1.42); }
   .board .slot { width: var(--tw); height: calc(var(--tw) * 1.42); border-radius: 7px; border: 2px dashed #ffffff30; }
+  .dealnote { font: 1.5rem "Lilita One", sans-serif; text-align: center; text-shadow: 0 2px 0 #0006; }
+  .own { color: var(--gold); }
   .pot { font: 1.15rem "Lilita One", sans-serif; color: var(--gold); letter-spacing: .04em; min-height: 1.4em; text-shadow: 0 2px 0 #0006; }
   /* Blackjack: the dealer across the top, everyone's spot below, yours at the front. */
   .spots { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 8px 14px; width: 100%; }
@@ -342,6 +344,7 @@
     #buttons .presets button { padding: 0 2px; font-size: .8rem; white-space: nowrap; }
     #felt.crowd.tight #seats { grid-template-columns: repeat(9, minmax(0, 1fr)); }
     #hands { width: min(100% - 104px, 760px); } ol.hands { display: grid; grid: repeat(5, auto) / auto-flow minmax(0, 1fr); }
+    #table:has(#buttons.many) #handRow { display: none; } #table:has(#buttons.many) #status, #table:has(#buttons.many) #buttons { grid-column: 1 / -1; } #buttons.many button { min-width: 0; padding: 0 9px; min-height: 40px; }
     #table:has(.raise) #status { display: none; } #table:has(.raise) #buttons { grid-row: 3 / span 2; }
   }
   @media (max-height: 520px) and (max-width: 760px) { ol.hands small { display: none; } ol.hands b { white-space: nowrap; font-size: .8rem; } }
@@ -404,6 +407,7 @@
     <h2 id="setupName"></h2>
     <p class="hint" id="setupBlurb"></p>
     <div class="stepper" id="countRow"><button data-count="-1" aria-label="Fewer players">−</button><b id="countText"></b><button data-count="1" aria-label="More players">+</button></div>
+    <div class="seg" id="cardsRow" hidden><button data-cards="phone">Cards on the phones</button><button data-cards="real">Our own pack</button></div>
     <div class="seg" id="lengthRow"><button data-length="short">Short game</button><button data-length="standard">Full game</button></div>
     <p class="hint lengthNote" id="lengthNote"></p>
     <div id="optRows"></div>
@@ -517,6 +521,7 @@
 <script src="js/president.js"></script>
 <script src="js/holdem.js"></script>
 <script src="js/draw.js"></script>
+<script src="js/realcards.js"></script>
 <script src="js/blackjack.js"></script>
 <script src="js/well.js"></script>
 <script src="js/net.js"></script>

@@ -20,7 +20,7 @@ const check = (name, ok, detail = '') => {
 };
 const REAL = process.argv.includes('--real');
 const ONLY = process.argv.slice(2).filter(a => !a.startsWith('-')); // game ids, 'phone', 'desktop' or 'rooms': just those parts
-const part = p => !ONLY.length || ONLY.includes(p), PARTS = ['phone', 'desktop', 'rooms'], ONLY_GAMES = ONLY.filter(a => !PARTS.includes(a));
+const part = p => !ONLY.length || ONLY.includes(p), PARTS = ['phone', 'desktop', 'rooms', 'real'], ONLY_GAMES = ONLY.filter(a => !PARTS.includes(a));
 const PHONE = { viewport: { width: 375, height: 760 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 let url;
@@ -367,6 +367,83 @@ async function room(browser, game) {
   await ctx.close();
 }
 
+// Poker with a real pack: three phones round a table. The dealer's phone says what to deal and pays the winner.
+async function realRoom(browser) {
+  const ctx = await newCtx(browser, PHONE), A = await open(ctx, '?net=local'), B = await open(ctx, '?net=local'), C = await open(ctx, '?net=local'), all = [A, B, C], tag = 'real cards';
+  await A.tap('[data-action=play]');
+  await A.tap('[data-game=holdem]');
+  check(`${tag}: Hold'em offers your own pack`, await A.page.isVisible('[data-cards=real]'));
+  await A.tap('[data-cards=real]');
+  check(`${tag}: friends only, no computer players`, !(await A.page.isVisible('#soloBtn')) && (await A.page.isVisible('#optRows [data-opt=rebuy]')));
+  await A.page.waitForTimeout(150);
+  await A.shot('real-setup.png');
+  await A.tap('#setup [data-action=host]');
+  await A.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 });
+  check(`${tag}: can't start alone`, await A.page.isDisabled('#dealBtn'));
+  const code = (await A.page.textContent('#code')).trim();
+  for (const [P, name] of [[B, 'Ken'], [C, 'Alexandria Jones']]) {
+    await P.tap('[data-action=join]');
+    await P.page.fill('#codeInput', code);
+    await P.tap('[data-action=joinGo]');
+    await P.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 });
+    await P.page.fill('#lobbyNameInput', name);
+    await A.page.waitForFunction(n => lime.app.seats.some(s => s.name === n), name, { timeout: 10000 });
+  }
+  await A.tap('[data-up="2"]');
+  check(`${tag}: the host puts players in sitting order`, await A.page.evaluate(() => lime.app.seats.map(s => s.name).slice(1).join() === 'Alexandria Jones,Ken'));
+  await A.shot('real-lobby.png');
+  await A.tap('[data-action=deal]');
+  for (const P of all) await P.page.waitForFunction(() => !document.getElementById('table').hidden && !!lime.app.view, null, { timeout: 15000 });
+  const phase = () => A.page.evaluate(() => [lime.app.T.state.phase, lime.app.T.state.step]), press = async re => { // whoever has that button taps it
+    for (let k = 0; k < 60; k++) { for (const P of all) { const b = P.page.locator('#buttons button', { hasText: re }).first(); if (await b.isVisible().catch(() => false)) { await b.tap({ timeout: 4000 }); await A.page.waitForTimeout(80); return P; } } await A.page.waitForTimeout(40); }
+    check(`${tag}: someone has a ${re} button`, false); return null;
+  };
+  const fits = async what => { for (const [P, who] of [[A, 'host'], [B, 'Ken'], [C, 'long name']]) {
+    const r = await P.page.evaluate(() => { const out = [...document.querySelectorAll('#buttons button, #status, .dealnote, .pot')].filter(e => e.offsetHeight && e.textContent).map(e => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0), n = document.querySelector('.dealnote')?.getBoundingClientRect(); const hit = n && [...document.querySelectorAll('#seats .seat')].some(e => { const s = e.getBoundingClientRect(); return s.width && s.left < n.right && s.right > n.left && s.top < n.bottom && s.bottom > n.top; }); return [...out.map(o => o[0]), ...(hit ? ['the note is over a player'] : [])]; });
+    if (r.length) check(`${tag}: ${what} fits on ${who}'s phone`, false, r.join(' | '));
+  } };
+  check(`${tag}: the dealer deals first`, (await phase()).join() === 'deal,hole');
+  await A.page.waitForTimeout(200);
+  for (const [P, n] of [[A, 'dealer'], [B, 'guest']]) await P.shot(`real-deal-${n}.png`);
+  await fits('dealing');
+  await press(/Cards are dealt/);
+  await press(/^Raise/); await press(/½ Pot/); await press(/Raise to/);
+  await fits('betting');
+  for (const step of ['flop', 'turn', 'river', 'who']) {
+    for (let k = 0; k < 8 && (await phase())[0] === 'bet'; k++) await press(/^(Call|Check)/);
+    const [p, s] = await phase();
+    check(`${tag}: then the ${step}`, step === 'who' ? p === 'who' : p === 'deal' && s === step, `${p} ${s}`);
+    if (step !== 'who') { await fits(step); await press(/ is out$/); }
+  }
+  const judge = await press(/^Ken$/);
+  await A.page.waitForTimeout(150);
+  await judge?.shot('real-who.png');
+  await fits('picking the winner');
+  await press(/^Pay out/);
+  check(`${tag}: the winner gets the pot`, await A.page.evaluate(() => { const s = lime.app.T.state; return s.phase === 'result' && s.chips[2] > 1000 && s.chips.reduce((a, b) => a + b) === 3000; }));
+  await A.page.waitForTimeout(150);
+  await judge?.shot('real-result.png');
+  await fits('the result');
+  await press(/Fix the winner/); await press(/^Alexandria Jones$/); await press(/^Pay out/);
+  check(`${tag}: a wrong tap can be fixed`, await A.page.evaluate(() => { const s = lime.app.T.state; return s.chips[1] > 1000 && s.chips[2] < 1000; }));
+  await press(/Next hand/);
+  await A.page.evaluate(() => { const T = lime.app.T; T.seats[T.state.button].away = true; T.resume(); lime.render({ ...T.view(0), gid: T.gid }); });
+  check(`${tag}: the host can tap for a sleeping phone`, await A.page.locator('#buttons button', { hasText: /: Cards are dealt/ }).isVisible());
+  await A.page.waitForTimeout(150);
+  await A.shot('real-asleep.png');
+  await A.page.locator('#buttons button', { hasText: /: Cards are dealt/ }).tap();
+  await A.page.evaluate(() => { for (const s of lime.app.T.seats) s.away = false; lime.app.T.resume(); });
+  await press(/^(Call|Fold)/);
+  for (const [w, h] of [[667, 375], [320, 568], [375, 760]]) { for (const P of all) await P.page.setViewportSize({ width: w, height: h }); await A.page.waitForTimeout(150); await fits(`${w}x${h}`); await B.shot(`real-${w}.png`); }
+  for (let k = 0; k < 6 && (await phase())[0] === 'bet'; k++) await press(/^Fold/);
+  await press(/End game/); await press(/^End it/);
+  await A.page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 8000 }).catch(() => {});
+  await A.shot('real-over.png');
+  check(`${tag}: ending shows who is up and down, off the record`, /Up \/ down/.test(await A.page.textContent('#overTable')) && !(await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('lime-save') ?? '{}')).some(k => k.includes('real')))));
+  check(`${tag}: no page errors`, all.every(P => !P.errors.length), all.flatMap(P => P.errors).slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 (async () => {
   const srv = await serve(path.resolve(__dirname, '..'));
   url = srv.url;
@@ -377,6 +454,7 @@ async function room(browser, game) {
       if (part('phone')) await soloGames(browser, 'phone', PHONE);
       if (!NEW && part('desktop')) await soloGames(browser, 'desktop', DESKTOP);
     }
+    if (part('real')) await realRoom(browser);
     if (!NEW && part('rooms')) await room(browser, 'hearts');
     if (!NEW && part('rooms')) await room(browser, 'blackjack');
     if (part('rooms')) await room(browser, NEW ? 'president' : 'allfours');

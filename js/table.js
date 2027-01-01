@@ -24,14 +24,23 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     state: G.start(seats.map(s => s.name), opts),
     paused: false,
     speed: opts.speed ?? 1, // multiplies every wait: Fast cards 0.5, tests almost 0
-    isBot: i => seats[i].kind === 'bot' || !!seats[i].away, // a friend who dropped out is played for until they're back
+    isBot: i => seats[i].kind === 'bot' || (!!seats[i].away && !G.real), // a friend who dropped out is played for until they're back
     act(i, move) {
+      if (G.real) { // real cards: the host can tap for someone whose phone is asleep
+        who();
+        if (move?.t === 'for') return seats[i].kind === 'me' && !!seats[move.seat]?.away && T.act(move.seat, move.m);
+      }
       if (T.state.over || !(G.canAct ? G.canAct(T.state, i) : G.waiting(T.state).includes(i)) || !G.apply(T.state, i, move)) return false;
       changed();
       return true;
     },
     view(i) {
-      const s = T.state, v = G.view(s, i), w = G.waiting(s);
+      who();
+      const s = T.state, v = G.view(s, i), w = G.waiting(s), asleep = G.real && seats[i].kind === 'me' ? w.find(k => k !== i && seats[k].away) : null;
+      if (asleep != null) {
+        v.status = `${seats[asleep].name}'s phone is asleep. Ask them, and tap for them.`;
+        v.buttons.push(...G.view(s, asleep).buttons.filter(b => !b.amount).map(b => ({ label: `${seats[asleep].name}: ${b.label}`, move: { t: 'for', seat: asleep, m: b.move } })));
+      }
       v.seats = v.seats.map((x, k) => ({ ...x, name: seats[k].name, bot: seats[k].kind === 'bot', away: !!seats[k].away, you: k === i, turn: w.includes(k) }));
       v.me = i;
       v.game = G.id;
@@ -55,10 +64,12 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     stop() { clearTimeout(timer); T.paused = true; },
     resume() { T.paused = false; pump(); },
   };
+  function who() { if (G.real) T.state.gone = seats.map(s => s.kind === 'bot'); } // who has left for good
   function changed() { onChange(T); pump(); }
   // One timer at a time: the next computer move, or the rules' pause.
   function pump() {
     clearTimeout(timer);
+    who();
     const s = T.state;
     if (T.paused || s.over) return;
     const extra = G.interrupt?.(s, T.isBot), b = extra ? extra[0] : G.waiting(s).find(T.isBot);

@@ -86,6 +86,8 @@ function back() {
   nav.length = 0;
 }
 function toMenu() {
+  awake?.release().catch(() => {});
+  awake = null;
   app.T?.stop();
   app.T = null;
   app.room = null;
@@ -109,7 +111,7 @@ function openGames() {
   for (const id of LIVE) {
     const G = GAMES[id], b = document.createElement('button');
     b.dataset.game = id;
-    b.innerHTML = `<b>${G.name}</b><small>${G.min === G.max ? G.min : `${G.min}-${G.max}`} players</small><small>${G.blurb}</small>`; // game data only
+    b.innerHTML = `<b>${G.name}</b><small>${G.min === G.max ? G.min : `${G.min}-${G.max}`} players</small><small>${G.blurb}</small>${GAMES[`${id}-real`] ? '<small class="own">Or use your own pack of cards</small>' : ''}`; // game data only
     list.append(b);
   }
   for (const [name, blurb] of SOON) {
@@ -130,6 +132,10 @@ function openSetup(id) {
   const G = GAMES[app.game];
   $('setupName').textContent = G.name.toUpperCase();
   $('setupBlurb').textContent = G.blurb;
+  $('cardsRow').hidden = !G.real && !GAMES[`${app.game}-real`];
+  for (const b of document.querySelectorAll('[data-cards]')) b.classList.toggle('on', (b.dataset.cards === 'real') === !!G.real);
+  $('soloBtn').hidden = !!G.real;
+  document.querySelector('#setup [data-action=host]').classList.toggle('primary', !!G.real);
   $('countRow').hidden = !G.bots || G.min === G.max;
   $('countText').textContent = `${soloCount()} players`;
   const labels = G.lengthLabels ?? ['Short game', 'Full game'];
@@ -193,6 +199,13 @@ function onTableChange() {
 function showTable() {
   $('table').hidden = false;
   showScreen(null);
+  stayAwake();
+}
+// In a room the screen stays on: a sleeping phone drops out, and the host's would stop the game.
+let awake = null;
+async function stayAwake() {
+  if (document.hidden || !onTable() || app.mode === 'solo' || !navigator.wakeLock || (awake && !awake.released)) return;
+  try { awake = await navigator.wakeLock.request('screen'); } catch {} // (battery saver says no)
 }
 
 async function startHost() {
@@ -220,7 +233,8 @@ function guestJoins(id, name) {
   const G = GAMES[app.game], seats = app.seats;
   let k = seats.findIndex(s => s.id === id);
   if (k < 0 && !app.playing && seats.length < G.max) { seats.push({ name, kind: 'guest', id }); k = seats.length - 1; }
-  if (k < 0) k = seats.findIndex(s => s.kind === 'bot');
+  if (k < 0 && G.real) k = seats.findIndex(s => (s.away || s.kind === 'bot') && s.name === name); // (your own chips only, by your name: a phone may close the page)
+  else if (k < 0) k = seats.findIndex(s => s.kind === 'bot');
   if (k < 0) return app.playing ? 'That game has already started. Try again when it ends.' : 'That room is full.';
   seats[k] = { name, kind: 'guest', id };
   if (app.T) app.T.state.names[k] = name;
@@ -248,6 +262,7 @@ function seatsChanged() {
 }
 function deal() {
   const G = GAMES[app.game];
+  if (G.real && app.seats.length < G.min) return;
   while (app.seats.length < G.min) app.seats.push({ name: botName(app.seats), kind: 'bot' });
   app.playing = true;
   startTable(app.seats);
@@ -294,18 +309,21 @@ function showLobby(go = true) {
   $('code').textContent = d.code;
   $('shareBtn').hidden = !host;
   const house = optsText(d.game, d.opts);
-  $('lobbyNote').textContent = `${G.lengths[d.length]}.${house ? ` House rules changed: ${house}.` : ''} ${host ? `Friends tap Join a room and type the code.${G.bots ? ' Empty seats get computer players.' : ''}` : ''}`;
+  $('lobbyNote').textContent = `${G.lengths[d.length]}.${house ? ` House rules changed: ${house}.` : ''} ${host ? `Friends tap Join a room and type the code.${G.real ? ' Then use ↑ to list everyone in the order you\'re sitting, clockwise from you.' : ''}${G.bots ? ' Empty seats get computer players.' : ''}` : ''}`;
   const list = $('seatList');
   list.replaceChildren(...d.seats.map((s, k) => {
     const li = document.createElement('li'), n = document.createElement('span'), w = document.createElement('span');
     n.className = 'n'; n.textContent = s.name; // player input: text only
     w.className = 'k'; w.textContent = s.id === myId ? (host ? 'You · host' : 'You') : s.host ? 'Host' : s.bot ? 'Computer' : s.away ? 'Away' : 'Friend';
     li.append(n, w);
+    if (host && G.real && k > 1 && !d.playing) { const u = document.createElement('button'); u.textContent = '↑'; u.dataset.up = k; u.setAttribute('aria-label', `Move ${s.name} up`); li.append(u); }
     if (host && s.bot) { const x = document.createElement('button'); x.textContent = '×'; x.dataset.drop = k; x.setAttribute('aria-label', `Remove ${s.name}`); li.append(x); }
     return li;
   }));
   $('addBotBtn').hidden = !host || !G.bots || d.seats.length >= G.max;
   $('dealBtn').hidden = !host;
+  $('dealBtn').textContent = !G.real ? 'Deal' : d.seats.length < G.min ? 'Waiting for friends...' : 'Start';
+  $('dealBtn').disabled = !!G.real && d.seats.length < G.min;
   $('lobbyWait').hidden = host;
   $('lobbyWait').textContent = d.playing ? 'A game is on: you\'ll join at the next deal.' : 'Waiting for the host to deal...';
   $('lobbyLeave').textContent = host ? 'Close the room' : 'Leave room';
@@ -382,9 +400,10 @@ async function showOver(v) {
   $('overNote').textContent = v.over?.note ?? (v.over?.score?.[v.me] > 0 ? '' : "You're out of chips."); // (Blackjack has no note)
   // Your result: a win (or your blackjack chips) goes on your record and, signed in, the leaderboard.
   let score = null;
-  if (v.game === 'blackjack' && v.over) { const chips = v.over.score[v.me]; save.bj = Math.max(save.bj || 0, chips); score = save.bj; $('overWins').textContent = `You finished with ${chips} chips. Best: ${save.bj}`; }
+  if (G.real) { $('overWins').textContent = ''; } // (real cards: between you and your friends, no record or leaderboard)
+  else if (v.game === 'blackjack' && v.over) { const chips = v.over.score[v.me]; save.bj = Math.max(save.bj || 0, chips); score = save.bj; $('overWins').textContent = `You finished with ${chips} chips. Best: ${save.bj}`; }
   else if (won) { save[`w_${v.game}`] = (save[`w_${v.game}`] || 0) + 1; score = save[`w_${v.game}`]; }
-  if (v.game !== 'blackjack') $('overWins').textContent = `${G.name} games won: ${save[`w_${v.game}`] || 0}`;
+  if (v.game !== 'blackjack' && !G.real) $('overWins').textContent = `${G.name} games won: ${save[`w_${v.game}`] || 0}`;
   store.set('lime-save', save);
   if (won) { sfx.win(); confetti(); }
   const guest = app.mode === 'guest';
@@ -394,7 +413,7 @@ async function showOver(v) {
   $('overRank').textContent = '';
   showScreen('over');
   if (score != null) postScore(v.game, score);
-  else if (account.user) showRank(v.game);
+  else if (account.user && !G.real) showRank(v.game);
 }
 async function postScore(mode, score) {
   if (!account.user) return;
@@ -512,6 +531,8 @@ $('ui').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.game) return openSetup(b.dataset.game);
+  if (b.dataset.cards) { const base = GAMES[app.game].base ?? app.game; app.game = b.dataset.cards === 'real' ? `${base}-real` : base; store.set('lime-game', app.game); return openSetup(); }
+  if (b.dataset.up) { const [s] = app.seats.splice(+b.dataset.up, 1); app.seats.splice(+b.dataset.up - 1, 0, s); return seatsChanged(); }
   if (b.dataset.length) { app.length = b.dataset.length; store.set('lime-length', app.length); return openSetup(); }
   if (b.dataset.count) {
     const G = GAMES[app.game];
@@ -573,6 +594,7 @@ addEventListener('keydown', e => {
     if ($('ui').hidden) pause(); else if (!$('pause').hidden || !$('hands').hidden) resume();
   }
 });
+document.addEventListener('visibilitychange', stayAwake);
 document.addEventListener('visibilitychange', () => { if (document.hidden && app.mode === 'solo') pause(); });
 
 // ---------- Start ----------

@@ -77,7 +77,7 @@ function drStartBetting(s) {
   s.raises = 0;
   s.acted.fill(false);
   const canAct = pkLive(s).filter(i => s.chips[i] > 0);
-  if (canAct.length <= 1) return pkAward(s, pkLive(s));
+  if (canAct.length <= 1) return s.real ? rlShow(s) : pkAward(s, pkLive(s));
   s.phase = 'bet';
   s.turn = pkNextSeat(s, s.button, j => canAct.includes(j));
 }
