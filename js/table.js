@@ -37,7 +37,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     view(i) {
       who();
       const s = T.state, v = G.view(s, i), w = G.waiting(s), asleep = G.real && seats[i].kind === 'me' ? w.find(k => k !== i && seats[k].away) : null;
-      if (asleep != null) {
+      if (asleep != null && !v.betting) { // (your own bet first)
         v.status = `${seats[asleep].name}'s phone is asleep. Ask them, and tap for them.`;
         v.buttons.push(...G.view(s, asleep).buttons.filter(b => !b.amount).map(b => ({ label: `${seats[asleep].name}: ${b.label}`, move: { t: 'for', seat: asleep, m: b.move } })));
       }

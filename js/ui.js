@@ -138,6 +138,7 @@ function openSetup(id) {
   document.querySelector('#setup [data-action=host]').classList.toggle('primary', !!G.real);
   $('countRow').hidden = !G.bots || G.min === G.max;
   $('countText').textContent = `${soloCount()} players`;
+  $('lengthRow').hidden = G.lengths.short === G.lengths.standard;
   const labels = G.lengthLabels ?? ['Short game', 'Full game'];
   for (const b of document.querySelectorAll('[data-length]')) { b.classList.toggle('on', b.dataset.length === app.length); b.textContent = labels[b.dataset.length === 'short' ? 0 : 1]; }
   $('lengthNote').textContent = G.lengths[app.length];

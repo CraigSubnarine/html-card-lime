@@ -444,6 +444,88 @@ async function realRoom(browser) {
   await ctx.close();
 }
 
+// Blackjack with a real pack: the host deals, two friends bet on their phones.
+async function realBlackjack(browser) {
+  const ctx = await newCtx(browser, PHONE), A = await open(ctx, '?net=local'), B = await open(ctx, '?net=local'), C = await open(ctx, '?net=local'), all = [A, B, C], tag = 'real blackjack';
+  await A.tap('[data-action=play]');
+  await A.tap('[data-game=blackjack]');
+  await A.tap('[data-cards=real]');
+  check(`${tag}: no game length to pick, and who deals is`, !(await A.page.isVisible('#lengthRow')) && (await A.page.isVisible('#optRows [data-opt=dealer]')));
+  await A.page.waitForTimeout(150);
+  await A.shot('rbj-setup.png');
+  await A.tap('#setup [data-action=host]');
+  await A.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 });
+  const code = (await A.page.textContent('#code')).trim();
+  for (const [P, name] of [[B, 'Ken'], [C, 'Alexandria Jones']]) {
+    await P.tap('[data-action=join]');
+    await P.page.fill('#codeInput', code);
+    await P.tap('[data-action=joinGo]');
+    await P.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 });
+    await P.page.fill('#lobbyNameInput', name);
+    await A.page.waitForFunction(n => lime.app.seats.some(s => s.name === n), name, { timeout: 10000 });
+  }
+  await A.tap('[data-action=deal]');
+  for (const P of all) await P.page.waitForFunction(() => !document.getElementById('table').hidden && !!lime.app.view, null, { timeout: 15000 });
+  const press = async (P, re) => { const b = P.page.locator('#buttons button', { hasText: re }).first(); const ok = await b.tap({ timeout: 5000 }).then(() => true, () => false); if (!ok) check(`${tag}: a ${re} button`, false, await P.page.textContent('#buttons')); await A.page.waitForTimeout(120); };
+  const fits = async what => { for (const [P, who] of [[A, 'dealer'], [B, 'Ken'], [C, 'long name']]) {
+    const r = await P.page.evaluate(() => [...document.querySelectorAll('#buttons button, #status, .spot')].filter(e => e.offsetHeight && e.textContent).map(e => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0).map(x => x[0]));
+    if (r.length) check(`${tag}: ${what} fits on the ${who} phone`, false, r.join(' | '));
+  } };
+  await A.page.waitForTimeout(150);
+  await B.shot('rbj-bet.png');
+  await fits('betting');
+  await B.tap('[data-chip="100"]'); await press(B, /^Bet 100/);
+  await A.shot('rbj-dealer-waits.png');
+  await C.tap('[data-chip="25"]'); await press(C, /^Bet 25/);
+  await press(A, /Cards are dealt/);
+  await press(B, /^Split/); await press(B, /^Double hand 2/); await press(C, /^Double/); await press(C, /^Undo/);
+  await A.page.waitForTimeout(150);
+  await B.shot('rbj-play.png');
+  await fits('playing');
+  await press(A, /All done/);
+  await A.page.waitForTimeout(150);
+  await A.shot('rbj-settle.png');
+  for (const [w, h] of [[667, 375], [320, 568], [375, 760]]) { for (const P of all) await P.page.setViewportSize({ width: w, height: h }); await A.page.waitForTimeout(200); await fits(`paying out at ${w}x${h}`); await A.shot(`rbj-settle-${w}.png`); }
+  // A full table: 10 people, two with split hands, as the dealer and as a player see it.
+  for (const me of [0, 4]) for (const [w, h] of [[375, 760], [667, 375], [320, 568]]) {
+    await A.page.setViewportSize({ width: w, height: h });
+    await A.page.evaluate(me => {
+      const G = lime.GAMES['blackjack-real'], names = ['Craig', 'Ken', 'Alexandria Jones', 'Ravi', 'Shella', 'Boysie', 'Keisha', 'Uncle B', 'Tanty Merle', 'Maximilian'];
+      const s = G.start(names, { dealer: 'host', chips: '1000', rebuy: true });
+      for (let i = 1; i < 10; i++) G.apply(s, i, { t: 'bet', n: 100 });
+      G.apply(s, 0, { t: 'dealt' }); G.apply(s, 2, { t: 'split' }); G.apply(s, 4, { t: 'split' });
+      if (!me) G.apply(s, 0, { t: 'settle' });
+      window.limeWas ??= lime.app.seats;
+      lime.app.seats = names.map((name, i) => ({ ...window.limeWas[0], name, kind: 'human' }));
+      lime.render({ ...lime.app.T.view(0), ...G.view(s, me), me, seat: me });
+    }, me);
+    await A.page.waitForTimeout(200);
+    await A.shot(`rbj-full-${me}-${w}.png`);
+    const cut = await A.page.evaluate(() => [...document.querySelectorAll('#felt .av, #felt .spot, #buttons button, #status')].filter(e => e.offsetHeight).map(e => [e.className || e.id || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < 0).map(x => x[0]));
+    cut.push(...await A.page.evaluate(() => [...document.querySelectorAll('.spot:not(.mine) .lab small')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.offsetHeight > 20).map(e => `cut off: ${e.textContent}`)));
+    check(`${tag}: a table of 10 fits at ${w}x${h} (${me ? 'player' : 'dealer'})`, !cut.length, cut.join(' | '));
+  }
+  await A.page.setViewportSize({ width: 375, height: 760 });
+  await A.page.evaluate(() => { lime.app.seats = window.limeWas; lime.render({ ...lime.app.T.view(0), gid: lime.app.T.gid }); });
+  await press(A, /^Lost$/); await press(A, /^Won$/); await press(A, /^Blackjack$/);
+  const chips = () => A.page.evaluate(() => [...lime.app.T.state.chips, lime.app.T.state.bank[0]].join());
+  check(`${tag}: everyone is paid right`, (await chips()) === '0,1100,1037,-137', await chips());
+  await A.page.waitForTimeout(200);
+  await B.shot('rbj-result.png');
+  await press(A, /Fix the payouts/); await press(A, /The rest lost/);
+  check(`${tag}: wrong taps can be fixed`, (await chips()) === '0,700,975,325', await chips());
+  await press(A, /Next hand/);
+  await press(C, /Sit this one out/); await press(B, /^Same bet/); await press(B, /^Bet 100/);
+  await press(A, /Cards are dealt/); await press(A, /All done/); await press(A, /^Tie/);
+  await press(A, /End game/); await press(A, /^End it/);
+  await A.page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 8000 }).catch(() => {});
+  await A.page.waitForTimeout(150);
+  await A.shot('rbj-over.png');
+  check(`${tag}: the end shows the dealer's side too`, /As dealer/.test(await A.page.textContent('#overTable')) && /\+325/.test(await A.page.textContent('#overTable')));
+  check(`${tag}: no page errors`, all.every(P => !P.errors.length), all.flatMap(P => P.errors).slice(0, 3).join(' | '));
+  await ctx.close();
+}
+
 (async () => {
   const srv = await serve(path.resolve(__dirname, '..'));
   url = srv.url;
@@ -454,7 +536,7 @@ async function realRoom(browser) {
       if (part('phone')) await soloGames(browser, 'phone', PHONE);
       if (!NEW && part('desktop')) await soloGames(browser, 'desktop', DESKTOP);
     }
-    if (part('real')) await realRoom(browser);
+    if (part('real')) await Promise.all([realRoom(browser), realBlackjack(browser)]);
     if (!NEW && part('rooms')) await room(browser, 'hearts');
     if (!NEW && part('rooms')) await room(browser, 'blackjack');
     if (part('rooms')) await room(browser, NEW ? 'president' : 'allfours');

@@ -5,7 +5,7 @@ Live at https://craigsubnarine.github.io/html-card-lime/ (on the Arcade).
 
 **Games:** All Fours (Trinidad rules), Hearts, Spades, Rummy, Rommie (Craig's rules), Kalooki (Trinidad rules), President, Texas Hold'em, Five-card draw, Blackjack, Suck the Well. Plan and design calls: `../card-lime-plan.md`.
 
-**Your own pack:** Texas Hold'em and Five-card draw can be played with real cards on the table and the phones as the chips (`js/realcards.js`). Rooms only. The dealer's phone says what to deal and marks who won; blinds, turns, side pots, splits, buy-ins and the final up/down are done for you. Nothing from these games goes on the leaderboards.
+**Your own pack:** Texas Hold'em and Five-card draw can be played with real cards on the table and the phones as the chips (`js/realcards.js`). Rooms only. The dealer's phone says what to deal and marks who won; blinds, turns, side pots, splits, buy-ins and the final up/down are done for you. Blackjack too (`js/realblackjack.js`): one person deals, everyone else bets, doubles and splits on their phone, and the dealer taps how each hand did. Nothing from these games goes on the leaderboards.
 
 ## How to run
 

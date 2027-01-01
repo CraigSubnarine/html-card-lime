@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'realcards', 'blackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['cards', 'table', 'hearts', 'allfours', 'spades', 'rummy', 'rommie', 'kalooki', 'president', 'holdem', 'draw', 'realcards', 'blackjack', 'realblackjack', 'well']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -198,6 +198,46 @@ for (const g of ['holdem-real', 'draw-real'].filter(g => !ONLY.length || ONLY.in
   T.seats[1].away = false;
   T.act(1, { t: 'pick', i: 1 }); T.act(1, { t: 'pick', i: 2 }); T.act(1, { t: 'pay' });
   check(`${g}: a split side pot pays out`, s.chips.join() === '300,200,700', s.chips.join());
+}
+
+// ---------- Blackjack with real cards ----------
+if (!ONLY.length || ONLY.includes('blackjack-real')) {
+  const g = 'blackjack-real', seen = new Set(), sum = a => a.reduce((x, y) => x + y, 0);
+  let bad = null, ended = 0, buys = 0;
+  for (let m = 0; m < 200 && !bad; m++) {
+    const rnd = seeded(m + 1), T = createTable(g, Array.from({ length: 2 + (m % 9) }, (_, i) => ({ name: `P${i}`, kind: i ? 'guest' : 'me' })), { rnd, dealer: m % 2 ? 'turns' : 'host', rebuy: m % 3 > 0, chips: '500' }), s = T.state, pick = a => a[Math.floor(rnd() * a.length)];
+    T.stop();
+    for (let k = 0; k < 1200 && !s.over && !bad; k++) {
+      if (m % 5 === 0 && k === 150) { T.seats[1].kind = 'bot'; T.view(0); continue; }
+      if (m % 5 === 0 && k === 300) { T.seats[1].kind = 'guest'; T.view(0); continue; }
+      const can = [...s.names.keys()].filter(i => T.G.canAct(s, i)), i = rnd() < 0.5 ? T.G.waiting(s)[0] : pick(can);
+      if (T.isBot(i)) { if (T.G.waiting(s).includes(i) && !T.act(i, T.G.bot(s, i))) bad = `bot refused in ${s.phase}`; continue; }
+      const v = T.view(i), b = pick(v.buttons.filter(b => b.move.t !== 'end' || k > 900));
+      if (!b) { if (T.G.waiting(s).includes(i) && !(s.phase === 'bet' && !rbToBet(s).length)) bad = `stuck in ${s.phase}`; else if (s.phase === 'bet' && !rbToBet(s).length) { const j = can.find(j => rbCanBuy(s, j)); if (j == null || !T.act(j, { t: 'buy' })) T.act(rbBoss(s), { t: 'end' }); } continue; }
+      const move = b.move.t === 'bet' ? { t: 'bet', n: 10 + Math.floor(rnd() * (s.chips[i] - 9)) } : b.move;
+      if (move.t === 'buy') buys++;
+      if (!T.act(i, move)) bad = `refused ${JSON.stringify(move)} in ${s.phase}`;
+      seen.add(`${s.phase}`).add(move.t).add(move.r);
+      const riding = ['result', 'done'].includes(s.phase) ? 0 : sum(s.hands.flatMap(h => h ?? []).map(h => h.bet));
+      if (sum(s.chips) + sum(s.bank) + riding !== sum(s.paidIn)) bad = `${sum(s.chips)} + ${sum(s.bank)} + ${riding} is not ${sum(s.paidIn)} after ${JSON.stringify(move)} in ${s.phase}`;
+      if (s.chips.some(c => c < 0 || !Number.isInteger(c))) bad = 'chips below zero';
+    }
+    if (s.over) ended++;
+  }
+  const want = ['bet', 'skip', 'close', 'dealt', 'double', 'split', 'undo', 'settle', 'won', 'lost', 'tie', 'bj', 'rest', 'back', 'fix', 'next', 'endNow'];
+  check('blackjack-real: chips and the dealer\'s side always add up', !bad && ended > 50 && buys > 5, bad ?? `${ended} ended, ${buys} buy-ins`);
+  check('blackjack-real: every move comes up', want.every(x => seen.has(x)), want.filter(x => !seen.has(x)).join(' '));
+  const T = createTable(g, ['Host', 'A', 'B'].map((name, i) => ({ name, kind: i ? 'guest' : 'me' })), {}), s = T.state;
+  T.stop();
+  T.act(1, { t: 'bet', n: 100 }); T.act(2, { t: 'bet', n: 50 });
+  T.act(0, { t: 'dealt' }); T.act(2, { t: 'split' }); T.act(2, { t: 'double', k: 1 }); T.act(0, { t: 'settle' });
+  check('blackjack-real: only the dealer marks hands', !T.act(1, { t: 'mark', r: 'won' }));
+  T.act(0, { t: 'mark', r: 'bj' });
+  check('blackjack-real: a split hand is never Blackjack', !T.act(0, { t: 'mark', r: 'bj' }));
+  T.act(0, { t: 'mark', r: 'lost' }); T.act(0, { t: 'mark', r: 'won' });
+  check('blackjack-real: 3 to 2, a split and a double pay right', s.chips.join() === '0,1150,1050' && s.bank[0] === -200, `${s.chips} ${s.bank}`);
+  T.act(0, { t: 'fix' }); T.act(0, { t: 'rest', r: 'lost' });
+  check('blackjack-real: fixing the payouts', s.chips.join() === '0,900,850' && s.bank[0] === 250, `${s.chips} ${s.bank}`);
 }
 
 console.log(failures ? `${failures} check(s) FAILED` : 'All checks passed');

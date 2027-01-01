@@ -11,7 +11,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const T_ = ms => ms * Math.min(1, testSpeed * 4); // (the playtest speeds animations up)
 const text = (tag, cls, t) => { const el = document.createElement(tag); el.className = cls; el.textContent = t ?? ''; return el; };
 const rel = (v, seat) => (seat - v.me + v.seats.length) % v.seats.length;
-const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const initials = name => String(name).replace(/ \(\d\)$/, '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const hue = name => [...String(name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const centerOf = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -240,7 +240,7 @@ function drawControls(v) {
   box.replaceChildren();
   box.classList.toggle('many', v.buttons.length > 5); // (real cards: who won, out of a full table)
   if (v.betting && !v.out) return drawTray(v, box);
-  box.classList.toggle('even', v.layout === 'bj');
+  box.classList.toggle('even', v.layout === 'bj' && !GAMES[v.game].real);
   const raise = v.buttons.find(b => b.amount);
   if (app.panel === 'raise' && raise) return drawRaise(box, raise.amount);
   if (v.bidding) return drawBid(v, box);
@@ -306,7 +306,7 @@ function drawTray(v, box) {
     ch.setAttribute('aria-label', `Add ${d}`);
     chips.append(ch);
   }
-  const row = text('div', 'row'), clear = text('button', '', 'Clear'), same = text('button', '', `Same bet ${b.last}`), deal = text('button', 'primary', app.bjBet ? `Deal ${app.bjBet}` : 'Deal');
+  const row = text('div', 'row'), clear = text('button', '', 'Clear'), same = text('button', '', `Same bet ${b.last}`), deal = text('button', 'primary', `${b.verb ?? 'Deal'}${app.bjBet ? ` ${app.bjBet}` : ''}`);
   clear.dataset.tray = 'clear';
   same.dataset.tray = 'same';
   deal.dataset.tray = 'deal';
@@ -315,6 +315,7 @@ function drawTray(v, box) {
   deal.disabled = app.bjBet < b.min;
   row.append(clear, same, deal);
   p.append(chips, row);
+  v.buttons.forEach((x, n) => { if (x.move.t !== 'skip' && x.move.t !== 'end') return; const el = text('button', '', x.label); el.dataset.bi = n; p.append(el); }); // (real cards: sit this hand out)
   box.append(p);
 }
 // Spades: - and + round one number (0 is Nil), then Bid.
